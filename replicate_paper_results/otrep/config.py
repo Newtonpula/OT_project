@@ -10,6 +10,18 @@ SOLVERS = ['paper', 'exact', 'sinkhorn', 'sinkhorn_log']   # OT solvers (otrep/b
 BASELINES = ['linear', 'geometric']                # non-OT interpolations, always computed
 
 
+REG_SOLVERS = ('sinkhorn', 'sinkhorn_log')          # the only solvers whose result depends on reg
+
+
 def suffix(reg, rebin=1):
-    """Name part shared by the outputs of one run, e.g. 'reg1e-03' or 'reg1e-03_rebin4'."""
+    """Name part of the Sigma(eps) plane file, e.g. 'reg1e-03' or 'reg1e-03_rebin4'."""
     return f'reg{reg:.0e}' + (f'_rebin{rebin}' if rebin > 1 else '')
+
+
+def reg_tag(reg, solvers, rebin=1):
+    """Name part of an output that involves `solvers`.
+
+    It is '_reg<reg>' only if one of the solvers uses reg, plus '_rebin<k>' when k > 1. For example, it is
+    '_reg1e-03' for ['sinkhorn_log'] and '' for ['paper', 'exact'].
+    """
+    return (f'_reg{reg:.0e}' if set(solvers) & set(REG_SOLVERS) else '') + (f'_rebin{rebin}' if rebin > 1 else '')
