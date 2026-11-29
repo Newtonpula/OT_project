@@ -1,0 +1,50 @@
+{
+  "dataset": "/scratch/ql2221/CodeX/SuperNova/outputs/figure3-25002397-LXnIm2/data/processed/model_spectra_ot.h5",
+  "development": [
+    "DDC0",
+    "DDC10_M4",
+    "DDC15",
+    "DDC17",
+    "DDC20",
+    "DDC22",
+    "DDC6",
+    "PDDEL12",
+    "PDDEL3",
+    "PDDEL4",
+    "PDDEL7",
+    "PDDEL9",
+    "m15mlt1",
+    "m15z2m2",
+    "m15z4m2",
+    "m15z8m3"
+  ],
+  "heldout": [
+    "DDC25",
+    "DDC10",
+    "PDDEL1",
+    "PDDEL11",
+    "m15mlt3",
+    "m15z2m3"
+  ],
+  "lengths": [
+    30.0,
+    100.0,
+    300.0
+  ],
+  "steps": 8,
+  "window": [
+    3000,
+    10000
+  ],
+  "seed": null,
+  "split_seed": 42,
+  "job": "25115522",
+  "fractions": [
+    0.25,
+    0.65
+  ],
+  "spans": [
+    2,
+    4
+  ]
+}

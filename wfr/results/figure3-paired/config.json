@@ -1,0 +1,8 @@
+{
+  "dataset": "/scratch/ql2221/CodeX/SuperNova/outputs/figure3-25002397-LXnIm2/data/processed/model_spectra_ot.h5",
+  "triplets": "/scratch/ql2221/CodeX/SuperNova/outputs/reg-search-25002397-LeuPnI/heldout.csv",
+  "length": 30.0,
+  "steps": 8,
+  "seed": null,
+  "job": "25115522"
+}

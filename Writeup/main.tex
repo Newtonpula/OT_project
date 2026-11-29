@@ -10,59 +10,47 @@
 \begin{document}
 \maketitle
 
-\section{Problem formulation}
-Given a discrete time series of spectral functions of length $N+1$, each also discrete in spectrum with $J$ bins, i.e.
-\begin{equation}
-    \bigg\{ \Big\{f(t_i,\lambda_j)\Big\}_{j=1}^J\bigg\}_{i=0}^N
-\end{equation}
+\section{Research question}
 
-Denoting $f_{t_i}^j = f(t_i,\lambda_j)$ the goal is to reconstruct:
-\begin{equation}
-    \hat{f}_t^j, \quad \forall t \in [t_0,t_N]
-\end{equation}
+Can we recover a missing supernova spectrum from the spectra on either side of it? A spectrum $f_t$ records the flux in each wavelength bin at time $t$. We call its sum over the observed window, $F_t=\sum_j f_t^j$, its brightness.
 
-There are many ways to interpolate between time series; in particular, we are interested in methods based on OT geometry. If each $f_{t_i}$ is a probability mass function (sums to 1), the problem is solved by a direct application of the Sinkhorn algorithm to identify OT maps and linearly interpolate the OT map with the identity map. However, the question is more interesting when $f_{t_i}$ are not normalized, which leads to the following questions:
+We compare two ways to interpolate. Balanced optimal transport (OT) first normalizes the endpoint spectra, interpolates their shapes, and supplies the brightness separately. Wasserstein--Fisher--Rao (WFR) interpolation acts directly on the measured flux. It allows spectral features to shift in wavelength and to brighten or fade locally. We ask how much each method gains from knowing the missing spectrum's brightness.
 
-\section{Research Question}
-Defining the "brightness" of the spectral function at time $t_i$ to be the $\sum_{j} f_{t_i}^j$. We denote the "brightness" at time $t$ to be $F_{t_i}$. A natural question to ask is: 
-
-Does it make a difference to construct the interpolation in the following ways:
-\begin{enumerate}
-    \item Normalize $f_{t_{i-1}}$ and $f_{t_{i+1}}$ by $F_{t_{i-1}}$ and $F_{t_{i+1}}$, perform a regular OT barycenter then rescaling the result by $F_{t_i}$
-    \item Find unbalanced OT barycenter between unnormalized end points conditioned on the barycenter having brightness $F_{t_i}$.
-\end{enumerate}
-
-How should we model the cost for moving/adding/removing probability mass? Under what condition/choices is method 1 equivalent to method 2? Under what data assumption would we expect one to outperform the other?
-
-\section{Preliminaries}
-\subsection{Motivation}
-In general, the two methods will yield different results. The special case where the two methods coincide is when the evolution of the spectrum can be obtained by separation of variables. (see \cref{app:equivalence}). 
-
-We would like to understand under what settings the second method outperforms the other and what is the appropriate algorithm for solving the second method computationally?
+A related theoretical question is whether prescribing brightness \emph{during} an unbalanced barycenter calculation gives the same spectrum as rescaling a balanced barycenter. Appendix~\ref{app:equivalence} gives a sufficient condition for equivalence. In the experiment below, we instead rescale each completed prediction so we can measure the effect of correcting brightness alone.
 
 \subsection{Data}
 
-We consider two publicly available datasets of synthetic supernova spectra generated using radiative-transfer simulations. The first dataset consists of Type Ia supernova models from Dessart et al.~\cite{dessart2014}, including delayed-detonation (DDC) and pulsational-delayed-detonation (PDDEL) explosion models. The second dataset consists of Type II-Plateau supernova models from Dessart et al.~\cite{dessart2013}, which explore the dependence of supernova radiation on progenitor and explosion properties. Both datasets provide time-dependent spectra describing the evolution of supernovae across multiple epochs. These synthetic spectra were also used by Ramirez et al.~\cite{ramirez2024} to evaluate Wasserstein-based spectral interpolation. Since the intermediate spectra are available from the simulations, they provide a controlled setting for evaluating interpolation accuracy.
+We use time series of synthetic Type Ia spectra from the DDC and PDDEL explosion models of Dessart et al.~\cite{dessart2014} and Type II-Plateau spectra from Dessart et al.~\cite{dessart2013}. These simulations provide a known spectrum at the withheld epoch. For endpoints at $t_a$ and $t_b$, the interpolation weight at time $t$ is $\alpha=(t-t_a)/(t_b-t_a)$.
 
-Using our notation, each simulated supernova model provides a discrete time series
-\[
-\left\{f_{t_i}\right\}_{i=0}^N,
-\qquad
-f_{t_i}=(f_{t_i}^1,\ldots,f_{t_i}^J)\in\mathbb R_+^J,
-\]
-where $f_{t_i}^j$ denotes the spectral intensity at wavelength $\lambda_j$ and time $t_i$. We represent the spectra on a common wavelength grid and define their total brightness by
-\[
-F_{t_i}=\sum_{j=1}^J f_{t_i}^j,
-\]
-where the spectral values are taken to represent integrated intensity per wavelength bin.
+\section{Benchmark for spectral interpolation}
 
-To evaluate the two interpolation methods, we select three observation times $t_{i-1}<t_i<t_{i+1}$ and withhold the intermediate spectrum $f_{t_i}$. Given the endpoint spectra $f_{t_{i-1}}$ and $f_{t_{i+1}}$, we reconstruct $\hat f_{t_i}$ using the interpolation parameter
+We follow the single-pair experiment in Figure~3 of Ramirez et al.~\cite{ramirez2024}. We withhold spectra near the midpoint ($0.45\leq\alpha\leq0.55$) of gaps up to 45 days, using 5~\AA{} bins from 3000 to 10000~\AA{}. Each prediction is scored by its mean relative error across wavelength bins,
 \[
-\alpha=\frac{t_i-t_{i-1}}{t_{i+1}-t_{i-1}}.
+\epsilon = \frac{1}{J}\sum_{j=1}^{J}
+\frac{|\hat f_t^j-f_t^j|}{f_t^j}.
 \]
-For Method 1, we normalize the endpoint spectra, compute their balanced Wasserstein barycenter, and rescale it to the prescribed brightness $F_{t_i}$. For Method 2, we compute an unbalanced OT barycenter directly from the unnormalized endpoint spectra, subject to the constraint that its total brightness equals $F_{t_i}$.
+We average first within each model, then within each supernova type, and give the two types equal weight.
 
-In both methods, we prescribe the true intermediate brightness obtained from the synthetic data. This allows us to isolate the effect of the transport geometry from errors in brightness estimation. We compare the resulting reconstructions $\hat f_{t_i}$ against the withheld ground truth $f_{t_i}$ to investigate under which spectral evolution regimes unbalanced OT provides an improvement over normalized OT.
+For the paper's OT interpolant, we use squared wavelength distances scaled to a maximum of one and ten Sinkhorn iterations. Testing 60 regularization values on 16 development models selected $5\times10^{-7}$. For WFR, the development experiments selected a transport length of 30~\AA{}. We use eight time steps between endpoints.
+
+In the paper's photometric protocol, each prediction is divided by the median ratio of predicted to true band flux across eligible $BVRIgri$ bands (at least 95\% response coverage). On 258 triplets from six held-out models, the errors were 7.32\% for paper OT, 8.25\% for WFR and 8.58\% for linear interpolation of the normalized spectra.
+
+\subsection{Does knowing the total brightness change the ranking?}
+
+We scored the same 258 predictions twice. With brightness hidden, we scaled the paper's OT shape by $(1-\alpha)F_{t_a}+\alpha F_{t_b}$ and used the flux predicted by WFR directly. We then gave both methods the exact total flux in the wavelength window, multiplying each prediction by $F_t/\sum_j\hat f_t^j$. Only the overall scale changed.
+
+\begin{center}
+\begin{tabular}{lrr}
+\hline
+Brightness at the hidden epoch & Paper OT & WFR \\
+\hline
+Hidden & 9.68\% & 9.65\% \\
+Exact total supplied & 7.26\% & 7.98\% \\
+\hline
+\end{tabular}
+\end{center}
+
+With brightness hidden, WFR led by 0.78 percentage points for Type Ia and trailed by 0.72 points for Type II. The type-balanced difference was only 0.03 points. Supplying the exact total reduced error for both methods and gave paper OT a 0.72-point lead overall.
 
 \newpage
 \appendix
