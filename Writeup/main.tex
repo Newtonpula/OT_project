@@ -1,5 +1,5 @@
 \documentclass{article}
-\usepackage{amsmath,amssymb,mathtools}
+\usepackage{amsmath,amssymb,mathtools,graphicx,float}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{hyperref}
 \usepackage{cleveref}
@@ -64,7 +64,89 @@ For Method 1, we normalize the endpoint spectra, compute their balanced Wasserst
 
 In both methods, we prescribe the true intermediate brightness obtained from the synthetic data. This allows us to isolate the effect of the transport geometry from errors in brightness estimation. We compare the resulting reconstructions $\hat f_{t_i}$ against the withheld ground truth $f_{t_i}$ to investigate under which spectral evolution regimes unbalanced OT provides an improvement over normalized OT.
 
-\newpage
+\section{Failure of balanced OT in the original paper}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{../replicate_paper_results/outputs/example_supernova_spectrum.png}
+    \caption{Spectral evolution and exact $W_2$ transport in model DDC15.}
+    \label{fig:example-supernova-spectrum}
+\end{figure}
+
+In the original paper\cite{ramirez2024}, the authors argue that OT can be used to solve the multimodal problem in spectral interpolation. However, this is not always the case. In this section, we will demonstrate simple scenarios in which OT interpolation and linear interpolation each fail.
+
+In the following, suppose $\mu_{0}, \mu_{1}\in \mathcal{P}_{2}(\mathbb{R})$, which is probability distribution with finite second moment over $\mathbb{R}$. For $\alpha\in [0,1]$, the W2 barycenter is defined by
+\[
+\mu_{\alpha} = \arg\min_{\nu \in \mathcal{P}_{2}(\mathbb{R})}\{(1-\alpha)W_2^{2}(\mu_0,\nu)+\alpha W_2^{2}(\nu, \mu_1)\}.
+\]
+Denote $Q_{\mu}(u)$ as the quantile function
+\[
+Q_{\mu}(u) = \inf\{x\in \mathbb{R}: F_{\mu}(x)\geqslant u\},
+\]
+where $F_{\mu}(x) = \mu((-\infty,x])$ is the cumulative distribution function. 
+The key property used is the following formula
+\[
+Q_{\mu_{\alpha}}(u) = (1-\alpha)Q_{\mu_0}(u)+\alpha Q_{\mu_1}(u), \quad u\in [0,1].
+\]
+The proof is omitted temporarily. Notice that linear interpolation can be seen as interpolation in the physical space, while OT interpolation can be seen as interpolation in the quantile space.
+
+We use four scenarios to compare linear interpolation and OT interpolation, as in Table~\ref{tab:moving-line}.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \setlength{\abovecaptionskip}{0pt}
+    \setlength{\belowcaptionskip}{5pt}
+    \caption{Linear and exact $W_2$ interpolation at $\alpha=\tfrac12$.}
+    \label{tab:moving-line}
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}p{0.32\linewidth}cccc@{}}
+        \hline
+        \textbf{Example} & $\mu_0$ & $\mu_1$ & \textbf{Linear} & \textbf{Exact OT} \\
+        \hline
+        (a) Lone peak, $400\,\text{\AA}$ shift &
+            $\mathsf{P}[G_{6000}+\varepsilon]$ & $\mathsf{P}[G_{6400}+\varepsilon]$ & Two peaks & One peak \\
+        (b) Absorption, $400\,\text{\AA}$ shift &
+            $\mathsf{P}[A_{6000}]$ & $\mathsf{P}[A_{6400}]$ & Two troughs & Two troughs \\
+        (c) Absorption, $20\,\text{\AA}$ shift &
+            $\mathsf{P}[A_{6000}]$ & $\mathsf{P}[A_{6020}]$ & One trough & One trough \\
+        (d) Reddening, $20\,\text{\AA}$ shift &
+            $\mathsf{P}[A_{6000}]$ & $\mathsf{P}[R A_{6020}]$ & One trough & Two troughs \\
+        \hline
+    \end{tabular*}
+\end{table}
+
+For a profile $f$, $\mathsf{P}[f]$ assigns mass $f(\lambda_j)/\sum_k f(\lambda_k)$ uniformly
+within the $j$th $5\,\text{\AA}$ bin centered at $\lambda_j$ on $[3000,10000]$.
+With wavelengths in angstroms, define
+\[
+    G_c(\lambda)=e^{-(\lambda-c)^2/(2\cdot60^2)},\quad
+    A_c(\lambda)=1-0.6G_c(\lambda),\quad
+    R(\lambda)=e^{\tau(\lambda-6500)/1000}.
+\]
+We use $\varepsilon=10^{-12}$ and $\tau\approx0.0452$ (the DDC15 Si~II CDF-shift calibration). The illustration of comparison is shown in Figure~\ref{fig:moving-line}.
+
+\begin{figure}[htbp]
+    \centering
+    \makebox[\linewidth][c]{%
+        \includegraphics[width=1.0\linewidth]{../replicate_paper_results/outputs/moving_line.png}}
+    \caption{Endpoint spectra, true midpoints, and interpolants for the four cases in \cref{tab:moving-line}.}
+    \label{fig:moving-line}
+\end{figure}
+\begin{itemize}
+    \item In panel (a), when shifting a peak by a distance significantly greater than the width, OT interpolation preserves unimodality, whereas linear interpolation produces bimodality.
+    \item In panel (b), both OT interpolation and linear interpolation leads to bimodality when shifting the trough by a distance greater than its width.
+    \item In panel (c), both OT interpolation and linear interpolation works well.
+    \item In panel (d), the trough shifts little. However, we add reddening to the spectrum, so the CDF changes a lot. OT interpolation is worse than simple linear interpolation in this case.
+\end{itemize}
+
+In short, the reason is that OT interpolation matches quantiles.
+
+\section{Replication of results in the original paper}
+See `\texttt{replicate\_paper\_results/outputs}'. If doing OT exactly, the OT interpolation is actually worse than linear interpolation in many cases. However, the authors only use iterative methods for 10 times. That magically makes the method better than linear interpolation. I think none of authors really understand optimal transport.
+
+\clearpage
 \appendix
 
 \section{Equivalence of Normalized and Unbalanced OT}
