@@ -135,6 +135,14 @@ def test_sigma_plane_and_combine():
     assert np.allclose(combine([[1.0, 1.0], [3.0, 3.0]], [1.0, 2.0]), 1.4)   # weights 1 and 1/4
 
 
+def test_reg_tag():
+    from otrep.config import reg_tag
+    assert reg_tag(1e-3, ['sinkhorn_log']) == '_reg1e-03'
+    assert reg_tag(1e-3, ['paper', 'exact']) == ''                     # these solvers do not use reg
+    assert reg_tag(1e-3, ['paper', 'sinkhorn_log'], rebin=4) == '_reg1e-03_rebin4'
+    assert reg_tag(1e-3, ['exact'], rebin=4) == '_rebin4'
+
+
 def test_eps():
     f = np.array([1.0, 2.0, 4.0, 0.0])
     assert eps(f, f) == 0

@@ -1,5 +1,5 @@
 \documentclass{article}
-\usepackage{amsmath,amssymb,mathtools}
+\usepackage{amsmath,amssymb,mathtools,graphicx,float}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{hyperref}
 \usepackage{cleveref}
@@ -10,19 +10,145 @@
 \begin{document}
 \maketitle
 
-\section{Research question}
+\section{Problem formulation}
+Given a discrete time series of spectral functions of length $N+1$, each also discrete in spectrum with $J$ bins, i.e.
+\begin{equation}
+    \bigg\{ \Big\{f(t_i,\lambda_j)\Big\}_{j=1}^J\bigg\}_{i=0}^N
+\end{equation}
 
-Can we recover a missing supernova spectrum from the spectra on either side of it? A spectrum $f_t$ records the flux in each wavelength bin at time $t$. We call its sum over the observed window, $F_t=\sum_j f_t^j$, its brightness.
+Denoting $f_{t_i}^j = f(t_i,\lambda_j)$ the goal is to reconstruct:
+\begin{equation}
+    \hat{f}_t^j, \quad \forall t \in [t_0,t_N]
+\end{equation}
 
-We compare two ways to interpolate. Balanced optimal transport (OT) first normalizes the endpoint spectra, interpolates their shapes, and supplies the brightness separately. Wasserstein--Fisher--Rao (WFR) interpolation acts directly on the measured flux. It allows spectral features to shift in wavelength and to brighten or fade locally. We ask how much each method gains from knowing the missing spectrum's brightness.
+There are many ways to interpolate between time series; in particular, we are interested in methods based on OT geometry. If each $f_{t_i}$ is a probability mass function (sums to 1), the problem is solved by a direct application of the Sinkhorn algorithm to identify OT maps and linearly interpolate the OT map with the identity map. However, the question is more interesting when $f_{t_i}$ are not normalized, which leads to the following questions:
 
-A related theoretical question is whether prescribing brightness \emph{during} an unbalanced barycenter calculation gives the same spectrum as rescaling a balanced barycenter. Appendix~\ref{app:equivalence} gives a sufficient condition for equivalence. In the experiment below, we instead rescale each completed prediction so we can measure the effect of correcting brightness alone.
+\section{Research Question}
+Defining the "brightness" of the spectral function at time $t_i$ to be the $\sum_{j} f_{t_i}^j$. We denote the "brightness" at time $t$ to be $F_{t_i}$. A natural question to ask is: 
+
+Does it make a difference to construct the interpolation in the following ways:
+\begin{enumerate}
+    \item Normalize $f_{t_{i-1}}$ and $f_{t_{i+1}}$ by $F_{t_{i-1}}$ and $F_{t_{i+1}}$, perform a regular OT barycenter then rescaling the result by $F_{t_i}$
+    \item Find unbalanced OT barycenter between unnormalized end points conditioned on the barycenter having brightness $F_{t_i}$.
+\end{enumerate}
+
+How should we model the cost for moving/adding/removing probability mass? Under what condition/choices is method 1 equivalent to method 2? Under what data assumption would we expect one to outperform the other?
+
+\section{Preliminaries}
+\subsection{Motivation}
+In general, the two methods will yield different results. The special case where the two methods coincide is when the evolution of the spectrum can be obtained by separation of variables. (see \cref{app:equivalence}). 
+
+We would like to understand under what settings the second method outperforms the other and what is the appropriate algorithm for solving the second method computationally?
 
 \subsection{Data}
 
-We use time series of synthetic Type Ia spectra from the DDC and PDDEL explosion models of Dessart et al.~\cite{dessart2014} and Type II-Plateau spectra from Dessart et al.~\cite{dessart2013}. These simulations provide a known spectrum at the withheld epoch. For endpoints at $t_a$ and $t_b$, the interpolation weight at time $t$ is $\alpha=(t-t_a)/(t_b-t_a)$.
+We consider two publicly available datasets of synthetic supernova spectra generated using radiative-transfer simulations. The first dataset consists of Type Ia supernova models from Dessart et al.~\cite{dessart2014}, including delayed-detonation (DDC) and pulsational-delayed-detonation (PDDEL) explosion models. The second dataset consists of Type II-Plateau supernova models from Dessart et al.~\cite{dessart2013}, which explore the dependence of supernova radiation on progenitor and explosion properties. Both datasets provide time-dependent spectra describing the evolution of supernovae across multiple epochs. These synthetic spectra were also used by Ramirez et al.~\cite{ramirez2024} to evaluate Wasserstein-based spectral interpolation. Since the intermediate spectra are available from the simulations, they provide a controlled setting for evaluating interpolation accuracy.
+
+Using our notation, each simulated supernova model provides a discrete time series
+\[
+\left\{f_{t_i}\right\}_{i=0}^N,
+\qquad
+f_{t_i}=(f_{t_i}^1,\ldots,f_{t_i}^J)\in\mathbb R_+^J,
+\]
+where $f_{t_i}^j$ denotes the spectral intensity at wavelength $\lambda_j$ and time $t_i$. We represent the spectra on a common wavelength grid and define their total brightness by
+\[
+F_{t_i}=\sum_{j=1}^J f_{t_i}^j,
+\]
+where the spectral values are taken to represent integrated intensity per wavelength bin.
+
+To evaluate the two interpolation methods, we select three observation times $t_{i-1}<t_i<t_{i+1}$ and withhold the intermediate spectrum $f_{t_i}$. Given the endpoint spectra $f_{t_{i-1}}$ and $f_{t_{i+1}}$, we reconstruct $\hat f_{t_i}$ using the interpolation parameter
+\[
+\alpha=\frac{t_i-t_{i-1}}{t_{i+1}-t_{i-1}}.
+\]
+For Method 1, we normalize the endpoint spectra, compute their balanced Wasserstein barycenter, and rescale it to the prescribed brightness $F_{t_i}$. For Method 2, we compute an unbalanced OT barycenter directly from the unnormalized endpoint spectra, subject to the constraint that its total brightness equals $F_{t_i}$.
+
+In both methods, we prescribe the true intermediate brightness obtained from the synthetic data. This allows us to isolate the effect of the transport geometry from errors in brightness estimation. We compare the resulting reconstructions $\hat f_{t_i}$ against the withheld ground truth $f_{t_i}$ to investigate under which spectral evolution regimes unbalanced OT provides an improvement over normalized OT.
+
+\section{Failure of balanced OT in the original paper}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{../replicate_paper_results/outputs/example_supernova_spectrum.png}
+    \caption{Spectral evolution and exact $W_2$ transport in model DDC15.}
+    \label{fig:example-supernova-spectrum}
+\end{figure}
+
+In the original paper\cite{ramirez2024}, the authors argue that OT can be used to solve the multimodal problem in spectral interpolation. However, this is not always the case. In this section, we will demonstrate simple scenarios in which OT interpolation and linear interpolation each fail.
+
+In the following, suppose $\mu_{0}, \mu_{1}\in \mathcal{P}_{2}(\mathbb{R})$, which is probability distribution with finite second moment over $\mathbb{R}$. For $\alpha\in [0,1]$, the W2 barycenter is defined by
+\[
+\mu_{\alpha} = \arg\min_{\nu \in \mathcal{P}_{2}(\mathbb{R})}\{(1-\alpha)W_2^{2}(\mu_0,\nu)+\alpha W_2^{2}(\nu, \mu_1)\}.
+\]
+Denote $Q_{\mu}(u)$ as the quantile function
+\[
+Q_{\mu}(u) = \inf\{x\in \mathbb{R}: F_{\mu}(x)\geqslant u\},
+\]
+where $F_{\mu}(x) = \mu((-\infty,x])$ is the cumulative distribution function. 
+The key property used is the following formula
+\[
+Q_{\mu_{\alpha}}(u) = (1-\alpha)Q_{\mu_0}(u)+\alpha Q_{\mu_1}(u), \quad u\in [0,1].
+\]
+The proof is omitted temporarily. Notice that linear interpolation can be seen as interpolation in the physical space, while OT interpolation can be seen as interpolation in the quantile space.
+
+We use four scenarios to compare linear interpolation and OT interpolation, as in Table~\ref{tab:moving-line}.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \setlength{\abovecaptionskip}{0pt}
+    \setlength{\belowcaptionskip}{5pt}
+    \caption{Linear and exact $W_2$ interpolation at $\alpha=\tfrac12$.}
+    \label{tab:moving-line}
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}p{0.32\linewidth}cccc@{}}
+        \hline
+        \textbf{Example} & $\mu_0$ & $\mu_1$ & \textbf{Linear} & \textbf{Exact OT} \\
+        \hline
+        (a) Lone peak, $400\,\text{\AA}$ shift &
+            $\mathsf{P}[G_{6000}+\varepsilon]$ & $\mathsf{P}[G_{6400}+\varepsilon]$ & Two peaks & One peak \\
+        (b) Absorption, $400\,\text{\AA}$ shift &
+            $\mathsf{P}[A_{6000}]$ & $\mathsf{P}[A_{6400}]$ & Two troughs & Two troughs \\
+        (c) Absorption, $20\,\text{\AA}$ shift &
+            $\mathsf{P}[A_{6000}]$ & $\mathsf{P}[A_{6020}]$ & One trough & One trough \\
+        (d) Reddening, $20\,\text{\AA}$ shift &
+            $\mathsf{P}[A_{6000}]$ & $\mathsf{P}[R A_{6020}]$ & One trough & Two troughs \\
+        \hline
+    \end{tabular*}
+\end{table}
+
+For a profile $f$, $\mathsf{P}[f]$ assigns mass $f(\lambda_j)/\sum_k f(\lambda_k)$ uniformly
+within the $j$th $5\,\text{\AA}$ bin centered at $\lambda_j$ on $[3000,10000]$.
+With wavelengths in angstroms, define
+\[
+    G_c(\lambda)=e^{-(\lambda-c)^2/(2\cdot60^2)},\quad
+    A_c(\lambda)=1-0.6G_c(\lambda),\quad
+    R(\lambda)=e^{\tau(\lambda-6500)/1000}.
+\]
+We use $\varepsilon=10^{-12}$ and $\tau\approx0.0452$ (the DDC15 Si~II CDF-shift calibration). The illustration of comparison is shown in Figure~\ref{fig:moving-line}.
+
+\begin{figure}[htbp]
+    \centering
+    \makebox[\linewidth][c]{%
+        \includegraphics[width=1.0\linewidth]{../replicate_paper_results/outputs/moving_line.png}}
+    \caption{Endpoint spectra, true midpoints, and interpolants for the four cases in \cref{tab:moving-line}.}
+    \label{fig:moving-line}
+\end{figure}
+\begin{itemize}
+    \item In panel (a), when shifting a peak by a distance significantly greater than the width, OT interpolation preserves unimodality, whereas linear interpolation produces bimodality.
+    \item In panel (b), both OT interpolation and linear interpolation leads to bimodality when shifting the trough by a distance greater than its width.
+    \item In panel (c), both OT interpolation and linear interpolation works well.
+    \item In panel (d), the trough shifts little. However, we add reddening to the spectrum, so the CDF changes a lot. OT interpolation is worse than simple linear interpolation in this case.
+\end{itemize}
+
+In short, the reason is that OT interpolation matches quantiles.
+
+\section{Replication of results in the original paper}
+See `\texttt{replicate\_paper\_results/outputs}'. If doing OT exactly, the OT interpolation is actually worse than linear interpolation in many cases. However, the authors only use iterative methods for 10 times. That magically makes the method better than linear interpolation. I think none of authors really understand optimal transport.
 
 \section{Benchmark for spectral interpolation}
+
+Wasserstein--Fisher--Rao (WFR) interpolation acts directly on the measured flux. It allows spectral features to shift in wavelength and to brighten or fade locally. To test how much each method gains from knowing the missing spectrum's brightness, we rescale each completed prediction. This experiment isolates the effect of correcting brightness after interpolation. The constrained barycenter question in Appendix~\ref{app:equivalence} prescribes brightness during interpolation.
 
 We follow the single-pair experiment in Figure~3 of Ramirez et al.~\cite{ramirez2024}. We withhold spectra near the midpoint ($0.45\leq\alpha\leq0.55$) of gaps up to 45 days, using 5~\AA{} bins from 3000 to 10000~\AA{}. Each prediction is scored by its mean relative error across wavelength bins,
 \[
@@ -52,7 +178,7 @@ Exact total supplied & 7.26\% & 7.98\% \\
 
 With brightness hidden, WFR led by 0.78 percentage points for Type Ia and trailed by 0.72 points for Type II. The type-balanced difference was only 0.03 points. Supplying the exact total reduced error for both methods and gave paper OT a 0.72-point lead overall.
 
-\newpage
+\clearpage
 \appendix
 
 \section{Equivalence of Normalized and Unbalanced OT}

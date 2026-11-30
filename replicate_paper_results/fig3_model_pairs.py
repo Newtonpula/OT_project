@@ -14,10 +14,11 @@ A plane eps = a * dph + b * ph2 + c is then fitted for each SN type and method. 
 The grid and the phase ranges are in otrep/config.py.
 
 Outputs (replicate_paper_results/outputs/):
-    fig3_models_<solver>_<suffix>.png   Fig. 3: eps against the phase gap, OT and linear
-    fig3_models_<suffix>.csv            one row per triplet
-    sigma_plane_<suffix>.json           the fitted planes, read by Test 2
-<suffix> is reg<reg>, plus _rebin<k> when --rebin k > 1.
+    fig3_models_<solver><tag>.png   Fig. 3: eps against the phase gap, OT and linear
+    fig3_models<tag>.csv            one row per triplet
+    sigma_plane_<suffix>.json       the fitted planes, read by Tests 2 and 3
+<tag> is _reg<reg> when the file involves a solver that uses reg (sinkhorn, sinkhorn_log), plus _rebin<k> when
+--rebin k > 1. <suffix> is always reg<reg>[_rebin<k>].
 
 Needs data/processed/model_spectra_ot.h5 (scripts/download_models.py, then scripts/build_models.py).
 """
@@ -31,7 +32,8 @@ import numpy as np  # noqa: E402
 
 from otrep import data, plotting, sigma  # noqa: E402
 from otrep.barycenter import cost_matrix  # noqa: E402
-from otrep.config import BASELINES, MAX_GAP, MODEL_PHASES, MODEL_WINDOW, SOLVERS, TEST1_ALPHA, suffix  # noqa: E402
+from otrep.config import (BASELINES, MAX_GAP, MODEL_PHASES, MODEL_WINDOW, SOLVERS, TEST1_ALPHA,  # noqa: E402
+                          reg_tag, suffix)
 from otrep.interpolate import run_methods  # noqa: E402
 from otrep.metrics import eps  # noqa: E402
 from otrep.pairs import triplets  # noqa: E402
@@ -113,7 +115,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     sigma.save(out / f'sigma_plane_{sfx}.json', planes, reg=args.reg, rebin=args.rebin, max_gap=args.max_gap,
                window=MODEL_WINDOW, phases=MODEL_PHASES, alpha_range=TEST1_ALPHA)
-    with open(out / f'fig3_models_{sfx}.csv', 'w', newline='') as fh:
+    with open(out / f'fig3_models{reg_tag(args.reg, args.solvers, args.rebin)}.csv', 'w', newline='') as fh:
         w = csv.writer(fh)
         w.writerow(['type', 'model', 'ph1', 'ph2', 'ph3', 'dph', 'alpha'] + [f'eps_{k}' for k in eps_by])
         for i, r in enumerate(rows):
@@ -124,7 +126,8 @@ def main():
         reg_note = '' if s in ('paper', 'exact') else f', reg = {args.reg:g}'
         path = plotting.gap_scatter(types, gap, ph, eps_by, ['linear', s], MODEL_PHASES,
                                     f'Test 1, single pairs: {plotting.SERIES[s]["label"]}{reg_note}, {bins}',
-                                    'Phase gap of the pair, ph3 − ph1 [d]', f'fig3_models_{s}_{sfx}.png')
+                                    'Phase gap of the pair, ph3 − ph1 [d]',
+                                    f'fig3_models_{s}{reg_tag(args.reg, [s], args.rebin)}.png')
         print('wrote', path)
     summarize(types, gap, eps_by, planes)
 
