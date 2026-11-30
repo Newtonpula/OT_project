@@ -33,6 +33,7 @@ METHOD_COLORS = {"truth": INK, "linear": "#8a8a8a", "2024_OT": "#257de0", "exact
                  "WFR": "#00b894", "WLF": "#6a4ce2"}
 TYPE_COLORS = {"Ia": "#257de0", "II": "#f47230"}
 TRIPLET = ("DDC15", -3.70, 4.19, 12.43)   # model, phases of left, hidden, right [d]
+WLF_TRIPLET = Path("/scratch/ql2221/Claude/OT_project/wlf/triplet_DDC15/DDC15_+4.19.npz")
 
 plt.rcParams.update({
     "font.size": 12, "axes.titlesize": 13, "axes.labelsize": 12, "legend.fontsize": 11,
@@ -156,15 +157,21 @@ def fig_real(reader):
         "2024_OT": interpolate(ra, rb, alpha, M=cost_matrix(wave), solver="paper", backend="numpy")[0][0],
     }
     preds = {k: v * F for k, v in shapes.items()}
+    methods = ["linear", "2024_OT", "exact W2"]
+    if WLF_TRIPLET.exists():   # wlf/predict_triplet.py (Slurm 25249832): DDC15 thinned to delta = 15 d
+        z = np.load(WLF_TRIPLET)
+        assert np.allclose(z["truth"], t), "WLF triplet does not match TRIPLET"
+        preds["WLF"] = z["wlf"] * F / z["wlf"].sum()
+        methods.append("WLF")
     fig, axes = plt.subplots(1, 2, figsize=(8.5, 3.6), constrained_layout=True,
                              gridspec_kw=dict(width_ratios=[1.6, 1]))
     for ax, xlim in zip(axes, ((3000, 10000), (5600, 6700))):
         ax.plot(wave, density(t), color=INK, lw=2.4, label="truth")
-        for k in ("linear", "2024_OT", "exact W2"):
-            ax.plot(wave, density(preds[k]), color=METHOD_COLORS[k], lw=1.5,
+        for k in methods:
+            ax.plot(wave, density(preds[k]), color=METHOD_COLORS[k], lw=2.2 if k == "WLF" else 1.5,
                     ls="--" if k == "linear" else "-", label=k)
         ax.set(xlim=xlim, xlabel="wavelength (Å)")
-    axes[0].set(ylabel="flux density", title="hidden DDC15 spectrum, exact total imposed")
+    axes[0].set(ylabel="flux density", title="hidden spectrum, exact total imposed")
     axes[1].set(title="zoom: Si II 6355 Å")
     axes[1].axvline(6150, color=GRID, lw=1)
     axes[0].legend(ncol=1)
@@ -181,7 +188,7 @@ def fig_wlf(run):
     df = df[df.method.isin(names)].replace({"method": names})
     df["gap_bin"] = pd.cut(df.gap, [0, 10, 20, 30, 45])
     med = df.groupby(["type", "gap_bin", "method"], observed=True).hidden.median().unstack("method")
-    fig, axes = plt.subplots(1, 2, figsize=(8.5, 4.3), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(8.5, 5.0), constrained_layout=True)
     for ax, kind in zip(axes, ("II", "Ia")):
         m = med.loc[kind]
         x = [f"{iv.left}–{iv.right}" for iv in m.index]
@@ -200,7 +207,6 @@ def main():
     reader = ModelDataset(Path(sys.argv[1]))
     run = Path(sys.argv[2] if len(sys.argv) > 2 else "/scratch/ql2221/Claude/OT_project/wlf/run1")
     fig_supernova(reader)
-    fig_task(reader)
     fig_real(reader)
     fig_wlf(run)
 

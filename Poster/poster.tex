@@ -74,13 +74,13 @@ A \textbf{supernova} is the explosion of a star; for a few weeks it can outshine
 \textcolor{cII}{\textbf{Type II}} (collapsing massive stars) show hydrogen and stay bright on a $\sim$100-day plateau.
 
 Its \textbf{spectrum} $f_t(\lambda)$ (flux per wavelength) changes in \textbf{shape} (the continuum reddens, lines deepen and drift) and in \textbf{brightness} $F_t$ (it rises, then fades).
-\begin{center}\includegraphics[width=0.68\linewidth]{figures/supernova.pdf}\end{center}
+\begin{center}\includegraphics[width=\linewidth]{figures/supernova.pdf}\end{center}
 \end{block}
 
 \begin{block}{2. Data}
 Simulated (CMFGEN) spectral time series of Dessart et al.\ (2013, 2014), as in Ramirez et al.\ (2024): noiseless and dense, so every hidden spectrum has a ground truth.
 \begin{center}
-\setlength{\tabcolsep}{10pt}
+\setlength{\tabcolsep}{10pt}\renewcommand{\arraystretch}{1.25}
 \begin{tabular}{@{}lcc@{}}
 \toprule
  & \textcolor{cIa}{\textbf{SN Ia}} & \textcolor{cII}{\textbf{SN II}} \\
@@ -111,7 +111,6 @@ $\alpha=\frac{t-t_{i}}{t_{i+1}-t_{i}}\in[0.45,0.55]$ and gap $\le45$ d. Brightne
 \epsilon=\frac1J\sum_{j=1}^J\frac{|\hat f^j_t-f^j_t|}{f^j_t}.
 \]
 6 models are \textbf{held out} (169 tests); $\beta$ is tuned on the other 16.
-\begin{center}\includegraphics[width=0.66\linewidth]{figures/task.pdf}\end{center}
 \end{block}
 
 \end{column}
@@ -127,9 +126,8 @@ Each baseline sees only the two training spectra around $t$.
   \item \meth{cOT}{2024\_OT} (Ramirez et al.\ 2024): normalize $\rho=f/F$, entropic $W_2$ barycenter with 10 Sinkhorn iterations (reg $5\times10^{-7}$), rescale by $F$. Stopped this early it barely moves mass ($\sim$10\,\AA): it is $\approx$ the pixel-wise geometric mean $\rho_{t_i}^{1-\alpha}\rho_{t_{i+1}}^{\alpha}$.
   \item \meth{cW}{Exact $W_2$}: the same barycenter run \emph{to convergence}. In 1-D it averages quantile functions,
   $Q_{\rho_t}=(1-\alpha)Q_{\rho_{t_i}}+\alpha\,Q_{\rho_{t_{i+1}}}$,
-  so it pairs wavelengths with the \emph{same cumulative flux}. When the continuum reddens, this drags lines by 100--200\,\AA{} and splits them:
+  so it pairs wavelengths with the \emph{same cumulative flux}. When the continuum reddens, this drags lines by 100--200\,\AA{} and splits them (example in \S5).
 \end{itemize}
-\begin{center}\includegraphics[width=0.95\linewidth]{figures/real_triplet.pdf}\end{center}
 \end{block}
 
 \begin{alertblock}{5. Our method: an unbalanced Lagrangian flow}
@@ -179,6 +177,10 @@ Two neighbours throw away the rest of the series. A \textbf{Wasserstein Lagrangi
 with Adam (400 iterations). Start: $v=0$ and $g=\partial_t$ of a monotone (PCHIP) spline of $\log f$ through the training epochs; training may then trade growth for transport where that is cheaper. $\beta\in\{10^{-4},10^{-3},10^{-2}\}$ is chosen on the 16 development models ($10^{-4}$).
 
 \textbf{Predict.} Shoot to $t$ from both sides and blend: $\hat f_t=\hat f_{\rm fwd}^{\,1-\alpha}\,\hat f_{\rm bwd}^{\,\alpha}$.
+
+\vskip1ex
+\textbf{Example: a real SN Ia spectrum.} DDC15 (a dev model) thinned to $\Delta=15$ d; hidden epoch $+4.2$ d between training spectra at $-3.7$ and $+12.4$ d. Error $\epsilon$ with the exact total: \meth{cLin}{linear} 21.7\%, \meth{cOT}{2024\_OT} 19.2\%, \meth{cW}{exact $W_2$} 52.6\% (it splits Si\,\textsc{ii}), \meth{cWLF}{WLF} 16.7\%.
+\begin{center}\includegraphics[width=0.97\linewidth]{figures/real_triplet.pdf}\end{center}
 \end{alertblock}
 
 \end{column}
@@ -190,7 +192,7 @@ with Adam (400 iterations). Start: $v=0$ and $g=\partial_t$ of a monotone (PCHIP
 \begin{block}{6. Results}
 Mean $\epsilon$ (\%) on the 6 held-out models (169 hidden epochs), 3000--10000\,\AA, Ia and II weighted equally.
 \begin{center}
-\setlength{\tabcolsep}{9pt}
+\setlength{\tabcolsep}{9pt}\renewcommand{\arraystretch}{1.35}\large
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
  & \multicolumn{3}{c}{brightness hidden} & \multicolumn{3}{c}{brightness given} \\
@@ -207,12 +209,13 @@ Method & II & Ia & all & II & Ia & all \\
 {\small ``Hidden'': the baselines get the linearly interpolated brightness; WLF predicts it. ``Given'': every prediction is rescaled to the true $F_t$.}
 
 \vskip1ex
-Median error against the gap between the two training spectra around $t$ (all 22 models):
+\textbf{Error against gap} between the two training spectra around $t$ (median, all 22 models):
 \begin{center}\includegraphics[width=0.97\linewidth]{figures/wlf_gap.pdf}\end{center}
 \end{block}
 
 \begin{alertblock}{Takeaways}
-\begin{itemize}
+\large
+\begin{itemize}\setlength{\itemsep}{0.6ex}
   \item \textbf{The whole trajectory helps.} WLF is best on SN II (4.1\% vs.\ 4.8\%) and has the lowest median error in every SN II gap bin, and for SN Ia gaps $\le$20 d.
   \item \textbf{Except over long SN Ia gaps.} At 30--45 d the Ia spectrum changes too much and the fitted path overshoots (median 90\% vs.\ 56\% linear); this one bin costs WLF the Ia mean.
   \item \textbf{The gain is not transport.} The learned velocity is tiny ($|v|\approx0.04$\,\AA/d) and WLF stays close to its log-spline start: what helps is smooth growth and fading of each bin.
