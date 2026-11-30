@@ -251,6 +251,31 @@ Exact total supplied & 7.26\% & 7.98\% \\
 
 With brightness hidden, WFR led by 0.78 percentage points for Type Ia and trailed by 0.72 points for Type II. The type-balanced difference was only 0.03 points. Supplying the exact total reduced error for both methods and gave paper OT a 0.72-point lead overall.
 
+\subsection{Method 2 proper: brightness imposed inside the WFR barycenter}
+\label{sec:constrained-wfr}
+The rescaling above corrects brightness \emph{after} interpolation. Method 2 asks for the unbalanced barycenter whose total is $F_t$ from the start:
+\[
+\hat f_t=\arg\min_{\mu\ge0,\ \sum_j\mu^j=F_t}\ \frac{\mathrm{WFR}^2(f_{t_a},\mu)}{\alpha}+\frac{\mathrm{WFR}^2(\mu,f_{t_b})}{1-\alpha}.
+\]
+Equivalently, minimize the dynamic WFR action over paths from $f_{t_a}$ to $f_{t_b}$ whose mass at time $\alpha$ equals $F_t$. This is a single linear equality, so the problem stays convex. We solve it with the same finite-volume barrier Newton solver as the geodesic (\texttt{wfr/geodesic.py}, function \texttt{constrained\_geodesic}). The time grid has a node exactly at $\alpha$ (4 steps on each side, each step's action weighted by $1/\Delta t$), and the Newton system gets one extra KKT row. Checks (\texttt{wfr/check\_constrained.py}): the slice mass equals $F_t$ to $10^{-12}$; pinning $F_t$ to the unconstrained slice mass gives back the unconstrained path; and for $\ell\to0$ the slice converges at second order to the Fisher--Rao interpolant $((1-\alpha)\sqrt{f_{t_a}}+\alpha\sqrt{f_{t_b}})^2$ rescaled to $F_t$.
+
+That last limit is exact. In $\sqrt{\mu}$ coordinates the Fisher--Rao cost is Euclidean, and a fixed total is a sphere. On a sphere the minimizer is the unconstrained one, rescaled. So Method 2 and ``WFR, then rescale'' can differ only through transport.
+
+On the same 258 held-out triplets (Eq.~4, 3000--10000~\AA, type-balanced, $\ell=30$~\AA, 8 steps; Slurm job 25222698, output \texttt{/scratch/ql2221/Claude/OT\_project/wfr\_constrained/run1}):
+\begin{center}
+\begin{tabular}{lrrr}
+\hline
+Exact total supplied & Ia & II & all \\
+\hline
+Paper OT, rescaled & 10.43\% & 4.09\% & 7.26\% \\
+WFR, rescaled (uniform grid, above) & 11.23\% & 4.74\% & 7.98\% \\
+WFR, rescaled (node at $\alpha$) & 11.22\% & 4.73\% & 7.97\% \\
+WFR constrained (Method 2) & 11.21\% & 4.73\% & 7.97\% \\
+\hline
+\end{tabular}
+\end{center}
+The constraint changes the predicted spectrum by a median of $3\times10^{-5}$ in relative $L^1$ (at most $2\times10^{-3}$). It is better on only 37\% of the triplets, and by at most 0.12 percentage points. With $\ell=30$~\AA, WFR on these spectra is close to its Fisher--Rao limit, so imposing the brightness is equivalent to rescaling afterwards. So for WFR it makes no measurable difference whether the brightness is imposed during or after the interpolation, even though WFR is not separable in the sense of \cref{app:equivalence}. The gap to paper OT is the geometry (geometric mean vs.\ WFR), not where the brightness enters.
+
 \section{Using the whole trajectory: Wasserstein Lagrangian flows}
 \label{sec:wlf}
 
