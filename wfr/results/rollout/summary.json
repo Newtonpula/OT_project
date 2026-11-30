@@ -1,0 +1,54 @@
+{
+  "refinement_score": 0.34532136890244247,
+  "initialization": {
+    "two_spectra": 0.25055345375669413,
+    "second_only": 0.3103304055569879
+  },
+  "length": 30.0,
+  "bin_width": 20,
+  "max_fraction": 0.025,
+  "development": [
+    "DDC0",
+    "DDC10_M4",
+    "DDC15",
+    "DDC17",
+    "DDC20",
+    "DDC22",
+    "DDC6",
+    "PDDEL12",
+    "PDDEL3",
+    "PDDEL4",
+    "PDDEL7",
+    "PDDEL9",
+    "m15mlt1",
+    "m15z2m2",
+    "m15z4m2",
+    "m15z8m3"
+  ],
+  "heldout": [
+    "DDC25",
+    "DDC10",
+    "PDDEL1",
+    "PDDEL11",
+    "m15mlt3",
+    "m15z2m3"
+  ],
+  "bandwidth": {
+    "wfr": 0.1,
+    "separate": 0.1
+  },
+  "validation": {
+    "wfr_0.1": 0.28489322348328516,
+    "wfr_0.4": 0.6438107642422761,
+    "separate_0.1": 0.26714016737058777,
+    "separate_0.4": 0.5544738485937388
+  },
+  "test": {
+    "wfr": 0.341622462555197,
+    "separate": 0.3285010180187182,
+    "persistence": 3.120777877089699,
+    "age_only": 1.3583724610229824
+  },
+  "seed": null,
+  "job": "25115522"
+}

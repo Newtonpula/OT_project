@@ -453,3 +453,7 @@ numbers below are medians over triplets.
 - **Expect little gain from transport itself on the models.** The lines move by only 5–75 Å over a whole gap. Even
   with the colour change divided out, exact W2 only matches linear interpolation for SNe Ia, and stays behind it
   for SNe II.
+
+### Paired test of hidden brightness
+
+On the six-model Figure 3 holdout, paper OT with linearly interpolated endpoint brightness scored 9.68% and WFR scored 9.65%. Rescaling the same predictions to the exact hidden total gave 7.26% and 7.98%, respectively. All four scores use the same 258 triplets and Eq. 4. Photometric calibration is a separate experiment using the hidden epoch’s band fluxes. [Reproduction procedure](../README.md#paired-brightness-test) · [Scores by model and type](../wfr/results/brightness-test/summary.json)

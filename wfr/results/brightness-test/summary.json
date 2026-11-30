@@ -1,0 +1,69 @@
+{
+  "overall": {
+    "paper_hidden": 0.09682804051303012,
+    "wfr_hidden": 0.0965028358388512,
+    "paper_exact": 0.07258782776770525,
+    "wfr_exact": 0.07982810307087293
+  },
+  "by_type": {
+    "Ia": {
+      "paper_hidden": 0.14047177282594606,
+      "wfr_hidden": 0.1326230536035772,
+      "paper_exact": 0.10425183035825888,
+      "wfr_exact": 0.11228943166104195
+    },
+    "II": {
+      "paper_hidden": 0.053184308200114175,
+      "wfr_hidden": 0.060382618074125205,
+      "paper_exact": 0.040923825177151624,
+      "wfr_exact": 0.04736677448070392
+    }
+  },
+  "by_model": {
+    "DDC10": {
+      "paper_hidden": 0.1635004509436487,
+      "wfr_hidden": 0.14987814009757558,
+      "paper_exact": 0.13364782296133496,
+      "wfr_exact": 0.13275985657074232
+    },
+    "DDC25": {
+      "paper_hidden": 0.11132846399464785,
+      "wfr_hidden": 0.10876832511740979,
+      "paper_exact": 0.07784797428071896,
+      "wfr_exact": 0.0838612855516316
+    },
+    "PDDEL1": {
+      "paper_hidden": 0.17153262668797503,
+      "wfr_hidden": 0.14375254854504277,
+      "paper_exact": 0.10368295021866661,
+      "wfr_exact": 0.10967492484433959
+    },
+    "PDDEL11": {
+      "paper_hidden": 0.1155255496775127,
+      "wfr_hidden": 0.12809320065428073,
+      "paper_exact": 0.10182857397231504,
+      "wfr_exact": 0.12286165967745426
+    },
+    "m15mlt3": {
+      "paper_hidden": 0.0494505973245444,
+      "wfr_hidden": 0.05767061311867624,
+      "paper_exact": 0.04149589178959028,
+      "wfr_exact": 0.05010494302827704
+    },
+    "m15z2m3": {
+      "paper_hidden": 0.056918019075683945,
+      "wfr_hidden": 0.06309462302957418,
+      "paper_exact": 0.040351758564712965,
+      "wfr_exact": 0.044628605933130804
+    }
+  },
+  "n": 258,
+  "metric": "Eq. 4, mean absolute relative residual per wavelength bin",
+  "length_angstrom": 30.0,
+  "steps": 8,
+  "seed": null,
+  "split_seed": 42,
+  "dataset": "/scratch/ql2221/CodeX/SuperNova/outputs/figure3-25002397-LXnIm2/data/processed/model_spectra_ot.h5",
+  "reference": "wfr/results/figure3-paired",
+  "slurm_job": "25115522"
+}

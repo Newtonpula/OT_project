@@ -1,0 +1,25 @@
+{
+  "model": "DDC15",
+  "ages_days": [
+    12.78,
+    14.06,
+    15.47,
+    17.02,
+    18.72
+  ],
+  "dataset": "/scratch/ql2221/CodeX/SuperNova/outputs/figure3-25002397-LXnIm2/data/processed/model_spectra_ot.h5",
+  "steps": 8,
+  "length_angstrom": 100.0,
+  "bin_width_angstrom": 5.0,
+  "window_angstrom": [
+    3000,
+    10000
+  ],
+  "deterministic": true,
+  "seed": null,
+  "job": "25115522",
+  "diagnostics": {
+    "iterations": 3,
+    "relative_balance_error": 1.4337499417265115e-16
+  }
+}

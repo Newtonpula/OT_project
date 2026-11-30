@@ -146,6 +146,175 @@ In short, the reason is that OT interpolation matches quantiles.
 \section{Replication of results in the original paper}
 See `\texttt{replicate\_paper\_results/outputs}'. If doing OT exactly, the OT interpolation is actually worse than linear interpolation in many cases. However, the authors only use iterative methods for 10 times. That magically makes the method better than linear interpolation. I think none of authors really understand optimal transport.
 
+\section{Replication method for the single-pair test (Fig.~3)}
+\label{sec:replication-fig3}
+
+\subsection{The paper's test}
+Ramirez et al.~\cite{ramirez2024} test their interpolant on noiseless CMFGEN model spectra. For a triplet of model epochs $ph_1<ph_2<ph_3$, the spectrum at $ph_2$ is withheld and reconstructed from the spectra at $ph_1$ and $ph_3$ with
+\[
+\alpha=\frac{ph_2-ph_1}{ph_3-ph_1}.
+\]
+The reconstruction is compared with the true spectrum through the mean relative residual per wavelength bin (their Eq.~4),
+\[
+\epsilon=\frac{1}{J}\sum_{j=1}^{J}\frac{|\hat f_{ph_2}^j-f_{ph_2}^j|}{f_{ph_2}^j}.
+\]
+Their Fig.~3 plots $\epsilon$ against the gap $\Delta ph=ph_3-ph_1$ for OT and for linear interpolation. They report that the OT error stays below 10\% up to $\Delta ph=40$~d for SNe~II and 25~d for SNe~Ia, while the linear error exceeds 40\% at large gaps.
+
+\subsection{Data and triplets}
+We use all 16 SN~Ia models (DDC and PDDEL, phases $-5$ to 30~d) and all 6 SN~II models (phases $-120$ to 0~d). The paper does not list its models; the phase ranges are those of the colour bars in its Fig.~3. Spectra are binned to 5~\AA{} on $[3000,10000]$~\AA{} and normalized to unit sum, $\rho_{ph}=f_{ph}/F_{ph}$. We keep every triplet with $0.45\le\alpha\le0.55$ (the hardest case) and $\Delta ph\le45$~d, which gives 644 SN~Ia and 458 SN~II triplets.
+
+\subsection{The authors' OT interpolant}
+The paper states no OT settings. We take them from the authors' public code (\texttt{STS\_OT}, functions \texttt{OT} and \texttt{best\_reg}):
+\begin{itemize}
+    \item POT's \texttt{ot.bregman.barycenter} with weights $[1-\alpha,\alpha]$, \texttt{method='sinkhorn'} and \texttt{numItermax=10};
+    \item cost $M_{jk}=(j-k)^2$ on pixel indices, divided by its maximum;
+    \item $\mathrm{reg}$ scanned upward over $5\times10^{-7},5\times10^{-6.9},\dots$, keeping the first value with a finite result.
+\end{itemize}
+The first value, $5\times10^{-7}$, already works for every triplet. With such a narrow kernel and only ten iterations almost no mass moves: over all 1102 triplets the result differs from the pixel-wise weighted geometric mean $\rho_{ph_1}^{1-\alpha}\rho_{ph_3}^{\alpha}$ (normalized) by a median of 0.03 and at most 0.58 percentage points in $\epsilon$. In other words, the authors' ``OT'' is a geometric mean.
+
+\subsection{Comparison interpolants}
+Every method receives the same unit-sum shapes:
+\begin{itemize}
+    \item \textbf{Linear:} $(1-\alpha)\rho_{ph_1}+\alpha\rho_{ph_3}$, the paper's L2 barycenter. The paper does not say whether it mixes raw or normalized spectra; we mix the normalized ones.
+    \item \textbf{Geometric mean:} $\rho_{ph_1}^{1-\alpha}\rho_{ph_3}^{\alpha}$, normalized; a reference with no transport.
+    \item \textbf{Exact $W_2$:} the converged balanced barycenter, computed as the linear interpolation of quantile functions described above.
+    \item \textbf{Converged entropic OT:} POT's \texttt{sinkhorn\_log} with $\mathrm{reg}=10^{-3}$.
+\end{itemize}
+
+\subsection{Brightness and error: where we depart from the paper}
+The paper sets the absolute flux of each interpolant from synthetic photometry of the true model (the median band-flux ratio $\tilde K$). We instead rescale every interpolated shape by the true total brightness $F_{ph_2}$, which isolates the error of the shape from the error of the calibration. We evaluate $\epsilon$ over the full 3000--10000~\AA{} window, which the paper does not specify. For use in later tests we fit, for each method and SN type, the plane $\epsilon=a\,\Delta ph+b\,ph_2+c$ by least squares, giving the expected error $\Sigma(\epsilon)$.
+
+Note that this replication uses all 22 models. The benchmark in the next section instead holds out six models and selects parameters on the remaining sixteen, so its numbers are not directly comparable to those below.
+
+\subsection{Results}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{../replicate_paper_results/outputs/fig3_models_paper.png}
+    \includegraphics[width=\linewidth]{../replicate_paper_results/outputs/fig3_models_exact.png}
+    \caption{Our Fig.~3: $\epsilon$ against $\Delta ph$ for linear interpolation and the authors' OT settings (top), and for linear interpolation and exact $W_2$ (bottom).}
+    \label{fig:fig3-replication}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Median $\epsilon$ per 5-day bin of the gap.}
+    \label{tab:fig3-medians}
+    \begin{tabular}{lcccccc}
+        \hline
+        & \multicolumn{3}{c}{SN Ia} & \multicolumn{3}{c}{SN II} \\
+        Gap & Linear & Authors' & Exact $W_2$ & Linear & Authors' & Exact $W_2$ \\
+        \hline
+        10 d & 6.2\% & 5.8\% & 29.2\% & 1.4\% & 1.3\% & 16.8\% \\
+        20 d & 19.1\% & 17.0\% & 45.1\% & 4.4\% & 2.9\% & 22.7\% \\
+        25 d & 21.8\% & 20.5\% & 48.8\% & & & \\
+        30 d & 27.2\% & 24.3\% & 48.7\% & 9.3\% & 5.9\% & 28.7\% \\
+        40 d & & & & 11.2\% & 7.4\% & 31.7\% \\
+        \hline
+    \end{tabular}
+\end{table}
+
+With the authors' settings the paper's comparison holds qualitatively: their error grows more slowly with the gap than the linear error, clearly for SNe~II and only slightly for SNe~Ia. Quantitatively, SNe~II match the paper (median below 10\% up to 40~d), but SNe~Ia do not: the median at 25~d is 20.5\%, twice the paper's ``below 10\%''. Converged entropic OT ($\mathrm{reg}=10^{-3}$) has median errors of 35.5\% (Ia) and 26.4\% (II).
+
+\subsection{Interpretation}
+The authors' advantage over linear interpolation comes from the geometric mean, which handles a change of colour exactly and keeps lines in place, not from transport. Converged balanced OT is much worse than linear interpolation at every gap. In one dimension the $W_2$ barycenter follows the cumulative flux of the whole spectrum, so when the continuum reddens every line is carried 100--200~\AA{} away from its true position, exactly as in panel (d) of \cref{fig:moving-line}. Any comparison of balanced and unbalanced OT must therefore name its balanced baseline explicitly (the authors' settings or exact $W_2$). Unbalanced OT can fade the blue and brighten the red in place rather than moving the lines, which motivates the WFR benchmark below.
+
+\section{Benchmark for spectral interpolation}
+
+Wasserstein--Fisher--Rao (WFR) interpolation acts directly on the measured flux. It allows spectral features to shift in wavelength and to brighten or fade locally. To test how much each method gains from knowing the missing spectrum's brightness, we rescale each completed prediction. This experiment isolates the effect of correcting brightness after interpolation. The constrained barycenter question in Appendix~\ref{app:equivalence} prescribes brightness during interpolation.
+
+We follow the single-pair experiment in Figure~3 of Ramirez et al.~\cite{ramirez2024}. We withhold spectra near the midpoint ($0.45\leq\alpha\leq0.55$) of gaps up to 45 days, using 5~\AA{} bins from 3000 to 10000~\AA{}. Each prediction is scored by its mean relative error across wavelength bins,
+\[
+\epsilon = \frac{1}{J}\sum_{j=1}^{J}
+\frac{|\hat f_t^j-f_t^j|}{f_t^j}.
+\]
+We average first within each model, then within each supernova type, and give the two types equal weight.
+
+For the paper's OT interpolant, we use squared wavelength distances scaled to a maximum of one and ten Sinkhorn iterations. Testing 60 regularization values on 16 development models selected $5\times10^{-7}$. For WFR, the development experiments selected a transport length of 30~\AA{}. We use eight time steps between endpoints.
+
+In the paper's photometric protocol, each prediction is divided by the median ratio of predicted to true band flux across eligible $BVRIgri$ bands (at least 95\% response coverage). On 258 triplets from six held-out models, the errors were 7.32\% for paper OT, 8.25\% for WFR and 8.58\% for linear interpolation of the normalized spectra.
+
+\subsection{Does knowing the total brightness change the ranking?}
+
+We scored the same 258 predictions twice. With brightness hidden, we scaled the paper's OT shape by $(1-\alpha)F_{t_a}+\alpha F_{t_b}$ and used the flux predicted by WFR directly. We then gave both methods the exact total flux in the wavelength window, multiplying each prediction by $F_t/\sum_j\hat f_t^j$. Only the overall scale changed.
+
+\begin{center}
+\begin{tabular}{lrr}
+\hline
+Brightness at the hidden epoch & Paper OT & WFR \\
+\hline
+Hidden & 9.68\% & 9.65\% \\
+Exact total supplied & 7.26\% & 7.98\% \\
+\hline
+\end{tabular}
+\end{center}
+
+With brightness hidden, WFR led by 0.78 percentage points for Type Ia and trailed by 0.72 points for Type II. The type-balanced difference was only 0.03 points. Supplying the exact total reduced error for both methods and gave paper OT a 0.72-point lead overall.
+
+\section{Using the whole trajectory: Wasserstein Lagrangian flows}
+\label{sec:wlf}
+
+Every method so far sees two spectra and nothing else. But a model (or a well-observed supernova) gives a whole sequence of spectra, and the two endpoints throw most of it away. Wasserstein Lagrangian flows (WLF, Neklyudov et al.~\cite{neklyudov2024}) fit one continuous path of measures through \emph{all} observed marginals by minimizing an action. With the WFR Lagrangian, this is the unbalanced version of what we have been doing: a WFR geodesic between each pair of neighbours, but glued into one smooth flow instead of a broken line. So the question is whether seeing the rest of the trajectory helps, and whether transport helps on top of that.
+
+\subsection{Setup}
+For each of the 22 models we thin the sequence of epochs greedily to training epochs about $\Delta$ days apart, $\Delta\in\{5,10,20,30\}$, starting from the first, second or third epoch. Test epochs are the left-out epochs between two consecutive training epochs with $0.45\le\alpha\le0.55$, inside the Fig.~3 phase range of the type and with a gap of at most 45~d, exactly the Fig.~3 rule. Two-endpoint methods (linear, 2024\_OT, WFR geodesic) get only the bracketing pair; WLF gets every training epoch of the model. This gives 620 tests per method, 169 of them from the six held-out models (split seed 42). Note that this is a different test set from the 258 triplets of the previous section, so the numbers are not directly comparable.
+
+Here 2024\_OT is the authors' interpolant from Ramirez et al.~\cite{ramirez2024} (10 Sinkhorn iterations, reg $5\times10^{-7}$), and WFR geodesic is the one above (length 30~\AA{}, 8 steps). Brightness is hidden throughout: the shape methods get the linearly interpolated total $(1-\alpha)F_{t_a}+\alpha F_{t_b}$, and WFR and WLF predict the flux directly. We also report the score after rescaling to the exact total. Scores are Eq.~4 over 3000--10000~\AA{}, averaged within a model, then within a type, then the two types equally.
+
+\subsection{Our WLF}
+We use the primal WFR Lagrangian $\tfrac12 v^2+\tfrac{\ell^2}{2}g^2$ with $\ell=30$~\AA{}, rather than the neural min--max dual of the paper (we tried a tied Hamiltonian parametrization, $v=\ell^2\partial_x g$, which diverged, and an MLP potential, which was too slow on CPU). Each spectrum is a set of particles at the bin centres with weight equal to the flux in the bin (not normalized), moving and growing as
+\[
+\dot x = v(t,x),\qquad \dot w = g(t,x)\,w .
+\]
+The velocity $v$ and growth rate $g$ live on the wavelength grid, with four time knots per training interval and linear interpolation in between, so one flow covers the whole trajectory. We shoot from each training spectrum to the next (and backwards from the next to it) and minimize
+\[
+\text{mean}\,\bigl|\log \hat f - \log f\bigr| \;+\; \beta\cdot\text{action}.
+\]
+A test epoch is predicted from both sides and the two shots are combined geometrically, $\hat f=\hat f_{\rm fwd}^{1-\alpha}\hat f_{\rm bwd}^{\alpha}$. The flow starts with $v=0$ and $g$ equal to the time derivative of a shape-preserving (PCHIP) cubic spline of $\log f$ through the training epochs, i.e.\ at the best pure-growth trajectory; training is then free to replace growth by transport where that is cheaper. We use 400 Adam iterations and pick $\beta\in\{10^{-4},10^{-3},10^{-2}\}$ on the 16 development models only; $\beta=10^{-4}$ won.
+
+\subsection{Results}
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Trajectory benchmark, mean $\epsilon$ (Eq.~4, 3000--10000~\AA{}, type-balanced).}
+    \label{tab:wlf}
+    \begin{tabular}{lcccccc}
+        \hline
+        & \multicolumn{3}{c}{Brightness hidden} & \multicolumn{3}{c}{Exact total} \\
+        Method & II & Ia & all & II & Ia & all \\
+        \hline
+        \multicolumn{7}{l}{\emph{Six held-out models (169 tests)}} \\
+        Linear       & 5.30\% & 22.93\% & 14.12\% & 3.67\% & 20.30\% & 11.99\% \\
+        2024\_OT     & 4.78\% & 22.47\% & 13.63\% & 3.00\% & 21.24\% & 12.12\% \\
+        WFR geodesic & 5.45\% & 24.17\% & 14.81\% & 3.40\% & 14.93\% & 9.17\% \\
+        WLF          & 4.12\% & 26.25\% & 15.18\% & 2.29\% & 18.48\% & 10.38\% \\
+        \hline
+        \multicolumn{7}{l}{\emph{All 22 models, gap $\le30$~d (488 tests)}} \\
+        Linear       & 3.15\% & 12.34\% & 7.75\% & 2.48\% & 7.94\% & 5.21\% \\
+        2024\_OT     & 3.03\% & 10.67\% & 6.85\% & 2.17\% & 7.32\% & 4.75\% \\
+        WFR geodesic & 3.18\% & 10.36\% & 6.77\% & 2.30\% & 7.87\% & 5.09\% \\
+        WLF          & 2.16\% & 11.35\% & 6.75\% & 1.72\% & 7.44\% & 4.58\% \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{../wlf/outputs/trajectory_gap.png}
+    \caption{Median $\epsilon$ (brightness hidden) against the gap between the two training spectra bracketing the test epoch, all 22 models. Tests per bin: SN~II 95, 72, 60, 45; SN~Ia 120, 93, 48, 87.}
+    \label{fig:wlf-gap}
+\end{figure}
+
+\paragraph{The trajectory helps, up to about 30 days.} WLF has the lowest median error in every gap bin for SNe~II, and in the 0--10 and 10--20~d bins for SNe~Ia (e.g.\ 2.6\% against 4.5\% for linear at 0--10~d). For SNe~II this carries over to the means: 4.12\% against 4.78\% for 2024\_OT on the held-out models with brightness hidden, and 2.29\% against 3.00\% with the exact total.
+
+\paragraph{It breaks for long SN~Ia gaps.} In the 30--45~d SN~Ia bin (87 tests) WLF has a median error of 90\%, against 56\% for linear. Over such a gap the Ia spectrum changes a lot, and the log-flux path, fitted through the neighbouring epochs as well, overshoots. This one bin is why WLF loses on the overall SN~Ia mean in \cref{tab:wlf}. Restricted to gaps of at most 30~d, the four methods are within a point of each other on SN~Ia, and WLF is best on the type-balanced average, narrowly.
+
+\paragraph{The gain is not transport.} The learned velocity is tiny: the mean $|v|$ over the grid is about 0.04~\AA{}/d, i.e.\ about 1~\AA{} over a 30-day interval, much less than one 5~\AA{} bin. WLF's predictions are essentially those of its starting point, the log-flux spline: the two differ by a median of 0.05 percentage points in $\epsilon$, and the flow is better on only 37\% of the tests. Larger $\beta$ (more weight on the action) makes it slightly worse, not better. So everything WLF gains over the two-endpoint methods comes from using more epochs and interpolating $\log f$ smoothly in time, and nothing from moving mass in wavelength. This matches the conclusion of the Fig.~3 replication: for these spectra the useful operation is local growth and fading (a geometric mean is the two-point version of it), not transport.
+
+\paragraph{Brightness.} Supplying the exact total helps every method. WFR geodesic is then best overall on the held-out models (9.17\%), mostly through SN~Ia (14.93\%), as in the previous section, while WLF stays best on SN~II.
+
+\paragraph{Caveats.} One run (Slurm array jobs 25135277/25135301, CPU, outputs in \texttt{/scratch/ql2221/Claude/OT\_project/wlf/run1}). The selected $\beta$ is at the edge of the grid, but smaller $\beta$ only moves the flow closer to the spline. No error bars across splits.
+
 \clearpage
 \appendix
 

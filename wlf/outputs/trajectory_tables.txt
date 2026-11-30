@@ -1,0 +1,40 @@
+WLF = wlf_uot_b0.0001; Eq. 4 over 3000-10000 A, %
+
+== heldout: 169 tests per method
+             hidden               exact              
+type             II     Ia    all    II     Ia    all
+method                                               
+linear         5.30  22.93  14.12  3.67  20.30  11.99
+2024_OT        4.78  22.47  13.63  3.00  21.24  12.12
+WFR geodesic   5.45  24.17  14.81  3.40  14.93   9.17
+WLF            4.12  26.25  15.18  2.29  18.48  10.38
+
+== all 22: 620 tests per method
+             hidden               exact              
+type             II     Ia    all    II     Ia    all
+method                                               
+linear         4.84  22.86  13.85  3.93  22.38  13.16
+2024_OT        4.37  22.17  13.27  3.10  23.30  13.20
+WFR geodesic   4.87  24.09  14.48  3.48  16.57  10.02
+WLF            3.89  27.25  15.57  2.53  20.75  11.64
+
+== all 22, gap <= 30 d: 488 tests per method
+             hidden              exact            
+type             II     Ia   all    II    Ia   all
+method                                            
+linear         3.15  12.34  7.75  2.48  7.94  5.21
+2024_OT        3.03  10.67  6.85  2.17  7.32  4.75
+WFR geodesic   3.18  10.36  6.77  2.30  7.87  5.09
+WLF            2.16  11.35  6.75  1.72  7.44  4.58
+
+== median hidden eps by gap, all 22
+               linear  2024_OT  WFR geodesic    WLF    n
+type gap_bin                                            
+II   (0, 10]     1.13     1.07          1.10   0.79   95
+     (10, 20]    1.41     1.53          1.55   0.73   72
+     (20, 30]    5.04     4.79          4.82   3.26   60
+     (30, 45]   10.23    11.57         11.39   7.33   45
+Ia   (0, 10]     4.49     4.30          3.96   2.58  120
+     (10, 20]   12.45    13.03         11.27   9.07   93
+     (20, 30]   31.65    22.44         23.47  29.50   48
+     (30, 45]   56.27    61.57         76.12  89.53   87
