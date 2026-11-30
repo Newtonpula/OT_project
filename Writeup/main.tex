@@ -146,6 +146,79 @@ In short, the reason is that OT interpolation matches quantiles.
 \section{Replication of results in the original paper}
 See `\texttt{replicate\_paper\_results/outputs}'. If doing OT exactly, the OT interpolation is actually worse than linear interpolation in many cases. However, the authors only use iterative methods for 10 times. That magically makes the method better than linear interpolation. I think none of authors really understand optimal transport.
 
+\section{Replication method for the single-pair test (Fig.~3)}
+\label{sec:replication-fig3}
+
+\subsection{The paper's test}
+Ramirez et al.~\cite{ramirez2024} test their interpolant on noiseless CMFGEN model spectra. For a triplet of model epochs $ph_1<ph_2<ph_3$, the spectrum at $ph_2$ is withheld and reconstructed from the spectra at $ph_1$ and $ph_3$ with
+\[
+\alpha=\frac{ph_2-ph_1}{ph_3-ph_1}.
+\]
+The reconstruction is compared with the true spectrum through the mean relative residual per wavelength bin (their Eq.~4),
+\[
+\epsilon=\frac{1}{J}\sum_{j=1}^{J}\frac{|\hat f_{ph_2}^j-f_{ph_2}^j|}{f_{ph_2}^j}.
+\]
+Their Fig.~3 plots $\epsilon$ against the gap $\Delta ph=ph_3-ph_1$ for OT and for linear interpolation. They report that the OT error stays below 10\% up to $\Delta ph=40$~d for SNe~II and 25~d for SNe~Ia, while the linear error exceeds 40\% at large gaps.
+
+\subsection{Data and triplets}
+We use all 16 SN~Ia models (DDC and PDDEL, phases $-5$ to 30~d) and all 6 SN~II models (phases $-120$ to 0~d). The paper does not list its models; the phase ranges are those of the colour bars in its Fig.~3. Spectra are binned to 5~\AA{} on $[3000,10000]$~\AA{} and normalized to unit sum, $\rho_{ph}=f_{ph}/F_{ph}$. We keep every triplet with $0.45\le\alpha\le0.55$ (the hardest case) and $\Delta ph\le45$~d, which gives 644 SN~Ia and 458 SN~II triplets.
+
+\subsection{The authors' OT interpolant}
+The paper states no OT settings. We take them from the authors' public code (\texttt{STS\_OT}, functions \texttt{OT} and \texttt{best\_reg}):
+\begin{itemize}
+    \item POT's \texttt{ot.bregman.barycenter} with weights $[1-\alpha,\alpha]$, \texttt{method='sinkhorn'} and \texttt{numItermax=10};
+    \item cost $M_{jk}=(j-k)^2$ on pixel indices, divided by its maximum;
+    \item $\mathrm{reg}$ scanned upward over $5\times10^{-7},5\times10^{-6.9},\dots$, keeping the first value with a finite result.
+\end{itemize}
+The first value, $5\times10^{-7}$, already works for every triplet. With such a narrow kernel and only ten iterations almost no mass moves: over all 1102 triplets the result differs from the pixel-wise weighted geometric mean $\rho_{ph_1}^{1-\alpha}\rho_{ph_3}^{\alpha}$ (normalized) by a median of 0.03 and at most 0.58 percentage points in $\epsilon$. In other words, the authors' ``OT'' is a geometric mean.
+
+\subsection{Comparison interpolants}
+Every method receives the same unit-sum shapes:
+\begin{itemize}
+    \item \textbf{Linear:} $(1-\alpha)\rho_{ph_1}+\alpha\rho_{ph_3}$, the paper's L2 barycenter. The paper does not say whether it mixes raw or normalized spectra; we mix the normalized ones.
+    \item \textbf{Geometric mean:} $\rho_{ph_1}^{1-\alpha}\rho_{ph_3}^{\alpha}$, normalized; a reference with no transport.
+    \item \textbf{Exact $W_2$:} the converged balanced barycenter, computed as the linear interpolation of quantile functions described above.
+    \item \textbf{Converged entropic OT:} POT's \texttt{sinkhorn\_log} with $\mathrm{reg}=10^{-3}$.
+\end{itemize}
+
+\subsection{Brightness and error: where we depart from the paper}
+The paper sets the absolute flux of each interpolant from synthetic photometry of the true model (the median band-flux ratio $\tilde K$). We instead rescale every interpolated shape by the true total brightness $F_{ph_2}$, which isolates the error of the shape from the error of the calibration. We evaluate $\epsilon$ over the full 3000--10000~\AA{} window, which the paper does not specify. For use in later tests we fit, for each method and SN type, the plane $\epsilon=a\,\Delta ph+b\,ph_2+c$ by least squares, giving the expected error $\Sigma(\epsilon)$.
+
+Note that this replication uses all 22 models. The benchmark in the next section instead holds out six models and selects parameters on the remaining sixteen, so its numbers are not directly comparable to those below.
+
+\subsection{Results}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{../replicate_paper_results/outputs/fig3_models_paper.png}
+    \includegraphics[width=\linewidth]{../replicate_paper_results/outputs/fig3_models_exact.png}
+    \caption{Our Fig.~3: $\epsilon$ against $\Delta ph$ for linear interpolation and the authors' OT settings (top), and for linear interpolation and exact $W_2$ (bottom).}
+    \label{fig:fig3-replication}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Median $\epsilon$ per 5-day bin of the gap.}
+    \label{tab:fig3-medians}
+    \begin{tabular}{lcccccc}
+        \hline
+        & \multicolumn{3}{c}{SN Ia} & \multicolumn{3}{c}{SN II} \\
+        Gap & Linear & Authors' & Exact $W_2$ & Linear & Authors' & Exact $W_2$ \\
+        \hline
+        10 d & 6.2\% & 5.8\% & 29.2\% & 1.4\% & 1.3\% & 16.8\% \\
+        20 d & 19.1\% & 17.0\% & 45.1\% & 4.4\% & 2.9\% & 22.7\% \\
+        25 d & 21.8\% & 20.5\% & 48.8\% & & & \\
+        30 d & 27.2\% & 24.3\% & 48.7\% & 9.3\% & 5.9\% & 28.7\% \\
+        40 d & & & & 11.2\% & 7.4\% & 31.7\% \\
+        \hline
+    \end{tabular}
+\end{table}
+
+With the authors' settings the paper's comparison holds qualitatively: their error grows more slowly with the gap than the linear error, clearly for SNe~II and only slightly for SNe~Ia. Quantitatively, SNe~II match the paper (median below 10\% up to 40~d), but SNe~Ia do not: the median at 25~d is 20.5\%, twice the paper's ``below 10\%''. Converged entropic OT ($\mathrm{reg}=10^{-3}$) has median errors of 35.5\% (Ia) and 26.4\% (II).
+
+\subsection{Interpretation}
+The authors' advantage over linear interpolation comes from the geometric mean, which handles a change of colour exactly and keeps lines in place, not from transport. Converged balanced OT is much worse than linear interpolation at every gap. In one dimension the $W_2$ barycenter follows the cumulative flux of the whole spectrum, so when the continuum reddens every line is carried 100--200~\AA{} away from its true position, exactly as in panel (d) of \cref{fig:moving-line}. Any comparison of balanced and unbalanced OT must therefore name its balanced baseline explicitly (the authors' settings or exact $W_2$). Unbalanced OT can fade the blue and brighten the red in place rather than moving the lines, which motivates the WFR benchmark below.
+
 \section{Benchmark for spectral interpolation}
 
 Wasserstein--Fisher--Rao (WFR) interpolation acts directly on the measured flux. It allows spectral features to shift in wavelength and to brighten or fade locally. To test how much each method gains from knowing the missing spectrum's brightness, we rescale each completed prediction. This experiment isolates the effect of correcting brightness after interpolation. The constrained barycenter question in Appendix~\ref{app:equivalence} prescribes brightness during interpolation.
