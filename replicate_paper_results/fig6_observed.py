@@ -22,9 +22,10 @@ Fig. 6. Daily series (integer days between the first and last OT-ready spectra) 
 from all OT-ready spectra in the weighted way, and drawn as normalised flux with offsets over the observed spectra.
 
 Outputs (replicate_paper_results/outputs/):
-    test3_loo_<suffix>.csv                              one row per withheld spectrum
-    test3_loo_<single|weighted>_<solver>_<suffix>.png  eps against the gap of the tightest bracketing pair
-    fig6_<SN>_<suffix>.png                              Fig. 6 for each --sn supernova
+    test3_loo<tag>.csv                              one row per withheld spectrum
+    test3_loo_<single|weighted>_<solver><tag>.png  eps against the gap of the tightest bracketing pair
+    fig6_<SN><tag>.png                              Fig. 6 for each --sn supernova
+<tag> is _reg<reg> only when the file involves a solver that uses reg (sinkhorn, sinkhorn_log).
 
 Needs data/processed/sn_spectra_ot.h5, and sigma_plane_<suffix>.json written by fig3_model_pairs.py.
 """
@@ -40,7 +41,8 @@ from matplotlib.lines import Line2D  # noqa: E402
 
 from otrep import data, plotting, sigma  # noqa: E402
 from otrep.barycenter import cost_matrix  # noqa: E402
-from otrep.config import BASELINES, MODEL_PHASES, OBS_PHASES, SOLVERS, TEST3_MAX_GAP, suffix  # noqa: E402
+from otrep.config import (BASELINES, MODEL_PHASES, OBS_PHASES, SOLVERS, TEST3_MAX_GAP,  # noqa: E402
+                          reg_tag, suffix)
 from otrep.interpolate import combine, run_methods  # noqa: E402
 from otrep.metrics import eps  # noqa: E402
 from otrep.pairs import bracketing  # noqa: E402
@@ -111,7 +113,7 @@ def daily_series(name, sn_type, planes, args):
     return m, np.array([s['t0'] for s in slots]), series
 
 
-def plot_fig6(name, m, days, series, keys, sfx, step=0.5):
+def plot_fig6(name, m, days, series, keys, name_tag, step=0.5):
     """Daily series of each method (one column each) over the observed spectra, as normalised flux with offsets."""
     plotting.use_style()
     S = plotting.SERIES
@@ -143,7 +145,7 @@ def plot_fig6(name, m, days, series, keys, sfx, step=0.5):
     fig.suptitle(f'{name} (SN {data.info("sn", name)["type"]}): daily series from the {len(t)} OT-ready spectra; '
                  f'pairs < {TEST3_MAX_GAP:g} d, weights 1/Σ(ε)²', x=0.01, y=1.0, ha='left', fontsize=10,
                  color=plotting.SECONDARY)
-    return plotting.save(fig, f'fig6_{name}_{sfx}.png')
+    return plotting.save(fig, f'fig6_{name}{name_tag}.png')
 
 
 def summarize(rows, keys):
@@ -186,7 +188,7 @@ def main():
     print(f'leave-one-out: {len(rows)} withheld spectra from {len({r["sn"] for r in rows})} SNe '
           f'in {time.time() - t0:.0f} s')
     tag = '' if args.limit is None else f'_first{args.limit}'
-    with open(plotting.OUTPUT_DIR / f'test3_loo_{sfx}{tag}.csv', 'w', newline='') as fh:
+    with open(plotting.OUTPUT_DIR / f'test3_loo{reg_tag(args.reg, args.solvers)}{tag}.csv', 'w', newline='') as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows({k: (f'{v:.5f}' if isinstance(v, float) else v) for k, v in r.items()} for r in rows)
@@ -199,7 +201,8 @@ def main():
             source = 'the tightest bracketing pair' if way == 'single' else 'all bracketing pairs < 40 d, weighted'
             title = f'Observed SNe, each withheld spectrum from {source}: {plotting.SERIES[s]["label"]}'
             path = plotting.gap_scatter(types, gap, ph, eps_by, ['linear', s], OBS_PHASES, title,
-                                        'Gap of the tightest bracketing pair [d]', f'test3_loo_{way}_{s}_{sfx}{tag}.png',
+                                        'Gap of the tightest bracketing pair [d]',
+                                        f'test3_loo_{way}_{s}{reg_tag(args.reg, [s])}{tag}.png',
                                         ylabel='ε (Eq. 4) over the SN window [%]',
                                         panel='SN {type} ({n} withheld spectra)')
             print('wrote', path)
@@ -207,7 +210,7 @@ def main():
 
     for name in args.sn:
         m, days, series = daily_series(name, data.info('sn', name)['type'], planes, args)
-        print('wrote', plot_fig6(name, m, days, series, keys, sfx))
+        print('wrote', plot_fig6(name, m, days, series, keys, reg_tag(args.reg, args.solvers)))
 
 
 if __name__ == '__main__':

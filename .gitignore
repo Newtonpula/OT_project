@@ -6,3 +6,14 @@ data/meta/sncosmo_cache/
 data/processed/*.h5
 data/meta/tree_*.json
 data/meta/osc_index.json
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc

@@ -15,10 +15,11 @@ Normalised black bodies are rescaled copies of one distribution in lambda * T, s
 1/T. Displacement interpolation therefore yields exact black bodies whose 1/T is linear in alpha.
 
 Outputs (replicate_paper_results/outputs/):
-    fig2_blackbody_<solver>_alpha-<map>_reg<reg>.png  the two panels of Fig. 2 (top: OT path, bottom: linear path)
-    fig2_checks_reg<reg>[_<solvers>].png              Eq. 4 residual against temperature, for both mappings
-    fig2_checks_reg<reg>[_<solvers>].csv              the numbers behind fig2_checks (50 K steps)
-    (the solver suffix appears only when --solvers differs from the default)
+    fig2_blackbody_<solver>_alpha-<map>[_reg<reg>].png  the two panels of Fig. 2 (top: OT path, bottom: linear path)
+    fig2_checks[_reg<reg>][_<solvers>].png              Eq. 4 residual against temperature, for both mappings
+    fig2_checks[_reg<reg>][_<solvers>].csv              the numbers behind fig2_checks (50 K steps)
+    _reg<reg> appears only when the file involves a solver that uses reg (sinkhorn, sinkhorn_log). The solver
+    suffix appears only when --solvers differs from the default.
 
 Needs data/processed/blackbody_spectra_ot.h5 (python scripts/build_blackbody.py).
 """
@@ -34,7 +35,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 
 from otrep import data, plotting  # noqa: E402
 from otrep.barycenter import cost_matrix  # noqa: E402
-from otrep.config import BASELINES, SOLVERS  # noqa: E402
+from otrep.config import BASELINES, SOLVERS, reg_tag  # noqa: E402
 from otrep.interpolate import alpha_between, interpolate, rescale  # noqa: E402
 from otrep.metrics import eps  # noqa: E402
 
@@ -101,12 +102,12 @@ def plot_fig2(m, interp, solver, reg, mapping):
     axes[-1].set_xlim(m['wave'][0] - 2.5, m['wave'][-1] + 2.5)
     fig.suptitle(f'Black bodies between 5000 K and 10000 K; {MAPPINGS[mapping]}', x=0.01, ha='left',
                  fontsize=10, color=plotting.SECONDARY)
-    return plotting.save(fig, f'fig2_blackbody_{solver}_alpha-{mapping}_reg{reg:.0e}.png')
+    return plotting.save(fig, f'fig2_blackbody_{solver}_alpha-{mapping}{reg_tag(reg, [solver])}.png')
 
 
 def checks_name(reg, solvers, ext):
     suffix = '' if list(solvers) == DEFAULT_SOLVERS else '_' + '_'.join(solvers)
-    return f'fig2_checks_reg{reg:.0e}{suffix}.{ext}'
+    return f'fig2_checks{reg_tag(reg, solvers)}{suffix}.{ext}'
 
 
 def plot_checks(T, eps_by, reg, solvers):

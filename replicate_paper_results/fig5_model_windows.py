@@ -13,8 +13,9 @@ The test runs over every model, every window of Fig. 4 (otrep.pairs.windows) and
 Each (input pair, target) interpolation is computed once and shared between the windows that use it.
 
 Outputs (replicate_paper_results/outputs/):
-    fig5_models_<solver>_<suffix>.png   Fig. 5: eps against the largest phase gap among the pairs in the mean
-    fig5_models_<suffix>.csv            one row per window and target
+    fig5_models_<solver><tag>.png   Fig. 5: eps against the largest phase gap among the pairs in the mean
+    fig5_models<tag>.csv            one row per window and target
+<tag> is _reg<reg> when the file involves a solver that uses reg (sinkhorn, sinkhorn_log), plus _rebin<k>.
 
 Needs sigma_plane_<suffix>.json, written by fig3_model_pairs.py with the same --reg and --rebin, and holding
 every series used here.
@@ -29,7 +30,7 @@ import numpy as np  # noqa: E402
 from fig3_model_pairs import run_series, summarize  # noqa: E402
 from otrep import data, plotting, sigma  # noqa: E402
 from otrep.barycenter import cost_matrix  # noqa: E402
-from otrep.config import MAX_GAP, MODEL_PHASES, MODEL_WINDOW, SOLVERS, suffix  # noqa: E402
+from otrep.config import MAX_GAP, MODEL_PHASES, MODEL_WINDOW, SOLVERS, reg_tag, suffix  # noqa: E402
 from otrep.interpolate import combine  # noqa: E402
 from otrep.metrics import eps  # noqa: E402
 from otrep.pairs import windows  # noqa: E402
@@ -86,7 +87,8 @@ def main():
     types = np.array([w['type'] for w in wins])
     gap = np.array([w['dph'].max() for w in wins])
     ph = np.array([w['ph'] for w in wins])
-    with open(plotting.OUTPUT_DIR / f'fig5_models_{sfx}.csv', 'w', newline='') as fh:
+    with open(plotting.OUTPUT_DIR / f'fig5_models{reg_tag(args.reg, args.solvers, args.rebin)}.csv', 'w',
+              newline='') as fh:
         cw = csv.writer(fh)
         cw.writerow(['type', 'model', 'start', 'W', 'p', 'ph_target', 'n_pairs', 'dph_max'] + [f'eps_{k}' for k in eps_by])
         for n, w in enumerate(wins):
@@ -98,7 +100,8 @@ def main():
         path = plotting.gap_scatter(types, gap, ph, eps_by, ['linear', s], MODEL_PHASES,
                                     f'Test 2, weighted mean over the pairs of four spectra: '
                                     f'{plotting.SERIES[s]["label"]}{reg_note}, {bins}',
-                                    'Largest phase gap among the pairs in the mean [d]', f'fig5_models_{s}_{sfx}.png')
+                                    'Largest phase gap among the pairs in the mean [d]',
+                                    f'fig5_models_{s}{reg_tag(args.reg, [s], args.rebin)}.png')
         print('wrote', path)
     summarize(types, gap, eps_by)
 
