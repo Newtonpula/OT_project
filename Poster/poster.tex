@@ -1,13 +1,14 @@
 % Poster for L2MD (Fall 2026). 48 x 36 in landscape, three columns.
 % Build:  tectonic poster.tex     (or upload the Poster/ folder to Overleaf, compiler pdfLaTeX)
 % Figures: python Poster/make_figures.py H5   (writes Poster/figures/*.pdf)
-% Table numbers: python Poster/table_numbers.py H5
+% Numbers: trajectory benchmark, /scratch/ql2221/Claude/OT_project/wlf/run1/table_heldout.csv
 \documentclass[final]{beamer}
 \usepackage[size=custom,width=121.92,height=91.44,scale=1.25]{beamerposter} % 48 x 36 in
-\usepackage{amsmath,amssymb,mathtools,booktabs,graphicx,multicol}
+\usepackage{amsmath,amssymb,mathtools,booktabs,graphicx}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{xcolor}
+\usepackage{tikz}
 
 % ---------- colours (edit here) ----------
 \definecolor{ink}{HTML}{191919}
@@ -16,9 +17,9 @@
 \definecolor{soft}{HTML}{EEF3FA}     % alert-block background
 \definecolor{cIa}{HTML}{257DE0}
 \definecolor{cII}{HTML}{F47230}
+\definecolor{cLin}{HTML}{8A8A8A}      % linear
 \definecolor{cW}{HTML}{F47230}        % exact W2
 \definecolor{cOT}{HTML}{257DE0}       % 2024_OT
-\definecolor{cWFR}{HTML}{00B894}
 \definecolor{cWLF}{HTML}{6A4CE2}
 
 % ---------- minimal theme ----------
@@ -28,7 +29,7 @@
 \setbeamerfont{block title}{size=\Large,series=\bfseries}
 \setbeamercolor{block title}{fg=white,bg=accent}
 \setbeamercolor{block body}{fg=ink,bg=white}
-\setbeamercolor{block title alerted}{fg=white,bg=cWFR!80!black}
+\setbeamercolor{block title alerted}{fg=white,bg=cWLF}
 \setbeamercolor{block body alerted}{fg=ink,bg=soft}
 \setbeamertemplate{block begin}{%
   \vskip0.6ex
@@ -36,19 +37,17 @@
     \usebeamerfont*{block title}\insertblocktitle
   \end{beamercolorbox}\vskip0.6ex
   \usebeamerfont{block body}\begin{beamercolorbox}[wd=\linewidth,leftskip=0.8ex,rightskip=0.8ex,vmode]{block body}}
-\setbeamertemplate{block end}{\end{beamercolorbox}\vskip1.2ex}
+\setbeamertemplate{block end}{\end{beamercolorbox}\vskip1.6ex}
 \setbeamertemplate{block alerted begin}{%
   \vskip0.6ex
   \begin{beamercolorbox}[wd=\linewidth,leftskip=0.8ex,ht=3.2ex,dp=1.4ex]{block title alerted}
     \usebeamerfont*{block title}\insertblocktitle
   \end{beamercolorbox}
   \usebeamerfont{block body}\begin{beamercolorbox}[wd=\linewidth,leftskip=0.8ex,rightskip=0.8ex,vmode]{block body alerted}\vskip0.5ex}
-\setbeamertemplate{block alerted end}{\vskip0.5ex\end{beamercolorbox}\vskip1.2ex}
+\setbeamertemplate{block alerted end}{\vskip0.5ex\end{beamercolorbox}\vskip1.6ex}
 \setbeamertemplate{itemize items}{\textcolor{accent}{$\bullet$}}
 \setlength{\leftmargini}{1.2em}
 
-\newcommand{\F}{F}
-\newcommand{\WFR}{\mathrm{WFR}}
 \newcommand{\meth}[2]{\textcolor{#1}{\textbf{#2}}}
 
 \begin{document}
@@ -57,7 +56,7 @@
 % ================= TITLE BAR =================
 \begin{beamercolorbox}[wd=\paperwidth,center]{block title}
   \vskip2.5ex
-  {\fontsize{64}{76}\selectfont\bfseries Brightness and Shape: Unbalanced Optimal Transport for Interpolating Supernova Spectra in Time}\\[1.8ex]
+  {\fontsize{64}{76}\selectfont\bfseries Interpolating Supernova Spectra in Time with Unbalanced Lagrangian Flows}\\[1.8ex]
   {\LARGE Yixiao \quad Sara \quad Qi \qquad $\cdot$ \qquad Learning to Match Distributions, NYU, Fall 2026 \qquad $\cdot$ \qquad \texttt{github.com/QiLiu6/OT\_project}}
   \vskip2.5ex
 \end{beamercolorbox}
@@ -66,134 +65,166 @@
 \begin{columns}[t,totalwidth=\paperwidth]
 \begin{column}{0.015\paperwidth}\end{column}
 
-% ================= COLUMN 1: BACKGROUND + QUESTION =================
-\begin{column}{0.315\paperwidth}
+% ================= COLUMN 1: SUPERNOVAE, DATA, SETTING =================
+\begin{column}{0.3133\paperwidth}
 
-\begin{block}{1. Supernovae and their spectra}
-A \textbf{supernova} is the explosion of a star. For a few weeks it can outshine its whole galaxy.
-\begin{itemize}
-  \item \textcolor{cIa}{\textbf{Type Ia}}: a white dwarf explodes thermonuclearly. Their peak brightness is nearly uniform, so they are \emph{standard candles}: they measure cosmic distances and revealed the accelerating expansion of the Universe (dark energy).
-  \item \textcolor{cII}{\textbf{Type II}}: the core of a massive star ($>8\,M_\odot$) collapses. Its spectrum shows hydrogen, and its light stays on a plateau for $\sim$100 days.
-\end{itemize}
-The ejecta expand at $\sim10^4$\,km/s. A \textbf{spectrum} $f_t(\lambda)$ is the flux at each wavelength: a hot continuum carved by broad absorption lines (e.g.\ Si\,\textsc{ii} 6355\,\AA{} in Ia, H$\alpha$ in II). As the ejecta cool, two things change at once:
-\begin{itemize}
-  \item the \textbf{shape}: the continuum reddens, lines deepen, fade or drift by tens of \AA;
-  \item the \textbf{brightness} $\F_t=\sum_j f_t^j$: it rises to peak, then declines over weeks.
-\end{itemize}
-\begin{center}\includegraphics[width=0.9\linewidth]{figures/supernova.pdf}\end{center}
-\vskip-0.5ex
-{\small Simulated (CMFGEN) spectra: 16 SN Ia models (phase $-5$ to $30$ d) and 6 SN II models ($-120$ to $0$ d), 5\,\AA{} bins on 3000--10000\,\AA. Phase 0 = peak (Ia) or end of plateau (II). The simulated sequences are dense, so every hidden spectrum has a ground truth.}
+\begin{block}{1. Supernovae}
+A \textbf{supernova} is the explosion of a star; for a few weeks it can outshine its galaxy.
+\textcolor{cIa}{\textbf{Type Ia}} (exploding white dwarfs) have nearly uniform peak brightness and are used to measure cosmic distances.
+\textcolor{cII}{\textbf{Type II}} (collapsing massive stars) show hydrogen and stay bright on a $\sim$100-day plateau.
+
+Its \textbf{spectrum} $f_t(\lambda)$ (flux per wavelength) changes in \textbf{shape} (the continuum reddens, lines deepen and drift) and in \textbf{brightness} $F_t$ (it rises, then fades).
+\begin{center}\includegraphics[width=0.68\linewidth]{figures/supernova.pdf}\end{center}
 \end{block}
 
-\begin{block}{2. The task: recover a masked spectrum}
-Real supernovae are observed only every few days to weeks, at irregular times. But surveys (e.g.\ Rubin/LSST) need spectra at \emph{any} epoch, for distance corrections, templates and classification. So we need to \textbf{interpolate in time}.
-\begin{center}\includegraphics[width=0.97\linewidth]{figures/task.pdf}\end{center}
-\vskip-0.5ex
-\textbf{Benchmark} (as in Fig.~3 of Ramirez et al.\ 2024): take three epochs $t_{i-1}<t_i<t_{i+1}$, hide $f_{t_i}$, and rebuild it from its two neighbours at
-$\alpha=\frac{t_i-t_{i-1}}{t_{i+1}-t_{i-1}}\in[0.45,0.55]$, with gaps up to 45 d. Error (their Eq.~4): the mean relative residual per bin,
+\begin{block}{2. Data}
+Simulated (CMFGEN) spectral time series of Dessart et al.\ (2013, 2014), as in Ramirez et al.\ (2024): noiseless and dense, so every hidden spectrum has a ground truth.
+\begin{center}
+\setlength{\tabcolsep}{10pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textcolor{cIa}{\textbf{SN Ia}} & \textcolor{cII}{\textbf{SN II}} \\
+\midrule
+models & 16 (DDC, PDDEL) & 6 ($15\,M_\odot$ RSG)\\
+phases used$^*$ & $-5$ to $30$ d & $-120$ to $0$ d\\
+spectra per model & 12--14 & 20--27\\
+spectra in total & 199 & 138\\
+median spacing & 2.7 d & 4.6 d\\
+\midrule
+bins per spectrum & \multicolumn{2}{c}{$J=1400$: 5\,\AA{} bins on 3000--10000\,\AA}\\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small $^*$Phase 0 = peak (Ia), end of plateau (II). Also available: 141 \emph{observed} supernovae (no ground truth between observations; not used here).}
+\end{block}
+
+\begin{block}{3. Setting}
+Each model gives a time series of non-negative spectra
 \[
-\epsilon=\frac1J\sum_{j=1}^J\frac{|\hat f^j_{t_i}-f^j_{t_i}|}{f^j_{t_i}} .
+\{f_{t_i}\}_{i=0}^N,\qquad f_{t_i}=(f^1_{t_i},\dots,f^J_{t_i})\in\mathbb R_+^J,\qquad F_{t_i}=\sum_{j=1}^J f^j_{t_i},
 \]
-Scores are averaged per model, then per type, then Ia and II equally. 6 models (split seed 42) are \textbf{held out} for testing, and parameters are tuned on the other 16.
-\end{block}
+and we want $\hat f_t$ for every $t\in[t_0,t_N]$. A spectrum is an \textbf{unnormalized measure}: its total $F_t$ changes with time.
 
+\textbf{Benchmark.} Thin each series to training spectra $\approx\Delta$ days apart, $\Delta\in\{5,10,20,30\}$. Hide an epoch $t$ between two training epochs $t_{i}<t<t_{i+1}$ with
+$\alpha=\frac{t-t_{i}}{t_{i+1}-t_{i}}\in[0.45,0.55]$ and gap $\le45$ d. Brightness is hidden too. Error (Ramirez et al., Eq.~4):
+\[
+\epsilon=\frac1J\sum_{j=1}^J\frac{|\hat f^j_t-f^j_t|}{f^j_t}.
+\]
+6 models are \textbf{held out} (169 tests); $\beta$ is tuned on the other 16.
+\begin{center}\includegraphics[width=0.66\linewidth]{figures/task.pdf}\end{center}
+\end{block}
 
 \end{column}
 \begin{column}{0.015\paperwidth}\end{column}
 
-% ================= COLUMN 2: METHODS (balanced vs unbalanced) =================
-\begin{column}{0.315\paperwidth}
+% ================= COLUMN 2: BASELINES + WLF =================
+\begin{column}{0.3133\paperwidth}
 
-\begin{alertblock}{3. Question: what to do with brightness?}
-A spectrum is a \emph{non-normalized} measure. Should we
-\begin{enumerate}
-  \item[\textbf{M1}] \textbf{normalize} both neighbours to probability measures, take a \emph{balanced} OT barycenter, then rescale to the brightness $\F_{t_i}$; or
-  \item[\textbf{M2}] take an \textbf{unbalanced} OT barycenter of the raw spectra, \emph{constrained} to have total brightness $\F_{t_i}$?
-\end{enumerate}
-When do the two coincide? Which cost of moving vs.\ creating mass fits real spectra? And does knowing the whole time series help more than the two neighbours?
+\begin{block}{4. Baselines: interpolate between two spectra}
+Each baseline sees only the two training spectra around $t$.
+\begin{itemize}
+  \item \meth{cLin}{Linear}: $\hat f_t=(1-\alpha)f_{t_i}+\alpha f_{t_{i+1}}$.
+  \item \meth{cOT}{2024\_OT} (Ramirez et al.\ 2024): normalize $\rho=f/F$, entropic $W_2$ barycenter with 10 Sinkhorn iterations (reg $5\times10^{-7}$), rescale by $F$. Stopped this early it barely moves mass ($\sim$10\,\AA): it is $\approx$ the pixel-wise geometric mean $\rho_{t_i}^{1-\alpha}\rho_{t_{i+1}}^{\alpha}$.
+  \item \meth{cW}{Exact $W_2$}: the same barycenter run \emph{to convergence}. In 1-D it averages quantile functions,
+  $Q_{\rho_t}=(1-\alpha)Q_{\rho_{t_i}}+\alpha\,Q_{\rho_{t_{i+1}}}$,
+  so it pairs wavelengths with the \emph{same cumulative flux}. When the continuum reddens, this drags lines by 100--200\,\AA{} and splits them:
+\end{itemize}
+\begin{center}\includegraphics[width=0.95\linewidth]{figures/real_triplet.pdf}\end{center}
+\end{block}
+
+\begin{alertblock}{5. Our method: an unbalanced Lagrangian flow}
+Two neighbours throw away the rest of the series. A \textbf{Wasserstein Lagrangian flow} (WLF, Neklyudov et al.\ 2024) fits \textbf{one continuous path of measures through all training spectra} of a supernova, by least action. We use an \emph{unbalanced} action, so flux can both \textbf{move} in wavelength and \textbf{grow or fade} in place, and brightness is predicted, not imposed.
+
+\vskip1ex
+\begin{center}
+\begin{tikzpicture}[x=0.93cm,y=1cm,font=\large]
+  % time axis
+  \draw[->,muted,thick] (0,0) -- (31,0) node[right,ink] {$t$};
+  \foreach \x/\lab/\a/\b/\c/\d in {2/t_{i-1}/0.20/0.45/0.30/0.25, 10/t_{i}/0.35/0.40/0.50/0.20, 22/t_{i+1}/0.45/0.25/0.40/0.30, 29/t_{i+2}/0.30/0.15/0.28/0.40} {
+    \draw[ink,thick] (\x,-0.3) -- (\x,0.3);
+    \node[below,ink] at (\x,-0.4) {$\lab$};
+  }
+  % particle paths (move slightly in wavelength)
+  \foreach \ya/\yb/\yc/\yd in {1.6/1.6/1.75/1.9, 3.4/3.5/3.6/3.6, 5.2/5.2/5.35/5.5, 7.0/7.0/7.1/7.3} {
+    \draw[cWLF!70,line width=4pt] plot[smooth] coordinates {(2,\ya) (10,\yb) (22,\yc) (29,\yd)};
+  }
+  % particles: weight = flux, grows and fades
+  \foreach \x/\ya/\yb/\yc/\yd/\a/\b/\c/\d in {2/1.6/3.4/5.2/7.0/0.20/0.45/0.30/0.25, 10/1.6/3.5/5.2/7.0/0.35/0.40/0.50/0.20, 22/1.75/3.6/5.35/7.1/0.45/0.25/0.40/0.30, 29/1.9/3.6/5.5/7.3/0.30/0.15/0.28/0.40} {
+    \fill[ink] (\x,\ya) circle (\a); \fill[ink] (\x,\yb) circle (\b); \fill[ink] (\x,\yc) circle (\c); \fill[ink] (\x,\yd) circle (\d);
+  }
+  % hidden epoch
+  \draw[muted,dashed,thick] (16,-0.3) -- (16,7.9);
+  \node[below,muted] at (16,-0.4) {$t$ (hidden)};
+  \node[muted,font=\bfseries\Huge] at (16,9.0) {?};
+  \draw[->,cWLF,line width=3pt] (10.5,8.7) -- node[above] {forward} (15.3,8.7);
+  \draw[->,cWLF,line width=3pt] (21.5,8.7) -- node[above] {backward} (16.7,8.7);
+  \node[cWLF,fill=soft] at (5.0,8.7) {$\dot x=v,\ \dot w=g\,w$};
+  \node[left,ink] at (1.5,4.3) {\shortstack{bins\\(particles)}};
+\end{tikzpicture}
+\end{center}
+\vskip0.5ex
+
+\textbf{Particles.} Each spectrum is a set of particles at the bin centres $x_j=\lambda_j$ with weights $w_j=f^j$ (raw flux, not normalized). A velocity field $v$ and a growth-rate field $g$ move and rescale them:
+\[
+\dot x = v(t,x),\qquad \dot w = g(t,x)\,w .
+\]
+\textbf{Action.} Moving costs $v^2$; growing costs $g^2$; the length $\ell=30$\,\AA{} sets the exchange rate:
+\[
+\mathcal A(v,g)=\int\!\!\int \Big(\tfrac12 v^2+\tfrac{\ell^2}{2}\,g^2\Big)\,w\;dx\,dt .
+\]
+\textbf{Fit.} $v,g$ live on the wavelength grid with 4 time knots per training interval (linear in $t$). We shoot every training spectrum to the next one, forward and backward, and minimize
+\[
+\underbrace{\operatorname{mean}\bigl|\log\hat f-\log f\bigr|}_{\text{hit the training spectra}}\;+\;\beta\,\mathcal A(v,g)
+\]
+with Adam (400 iterations). Start: $v=0$ and $g=\partial_t$ of a monotone (PCHIP) spline of $\log f$ through the training epochs; training may then trade growth for transport where that is cheaper. $\beta\in\{10^{-4},10^{-3},10^{-2}\}$ is chosen on the 16 development models ($10^{-4}$).
+
+\textbf{Predict.} Shoot to $t$ from both sides and blend: $\hat f_t=\hat f_{\rm fwd}^{\,1-\alpha}\,\hat f_{\rm bwd}^{\,\alpha}$.
 \end{alertblock}
 
-\begin{block}{4. Method 1: normalize, then balanced $W_2$}
-Normalize, $\rho=f/\F$. Then compute the $W_2$ barycenter and rescale:
-\[
-\rho_\alpha=\arg\min_{\rho\in\mathcal P}\;(1-\alpha)W_2^2(\rho_{t_{i-1}},\rho)+\alpha\,W_2^2(\rho,\rho_{t_{i+1}}),\qquad \hat f=\F\,\rho_\alpha .
-\]
-In 1-D the answer is explicit: it \textbf{averages quantile functions},
-$Q_{\rho_\alpha}(u)=(1-\alpha)Q_{\rho_{t_{i-1}}}(u)+\alpha\,Q_{\rho_{t_{i+1}}}(u)$.
-So OT pairs wavelengths with the \emph{same cumulative flux}, not with the same line.
-\begin{center}\includegraphics[width=0.9\linewidth]{figures/toy.pdf}\end{center}
-\vskip-0.5ex
-\begin{itemize}
-  \item (a) A lone line that moves far: OT keeps one line, while linear mixing gives two. This is the 2024 paper's motivation.
-  \item (b) The realistic case: a line moves only 20\,\AA{} while the continuum \emph{reddens}. The cumulative flux shifts, so $W_2$ drags the line $\sim$150\,\AA{} each way and splits it. Linear mixing is nearly exact.
-\end{itemize}
-The same failure appears on a real SN Ia (gap 16 d), with the exact brightness imposed on every method:
-\begin{center}\includegraphics[width=0.9\linewidth]{figures/real_triplet.pdf}\end{center}
-\vskip-0.5ex
-\textbf{Replication.} The paper's ``OT'' (\meth{cOT}{2024\_OT}) runs only 10 Sinkhorn iterations at $\mathrm{reg}=5\times10^{-7}$. It barely moves mass ($\sim$10\,\AA): it equals the pixel-wise geometric mean $\rho_{t_{i-1}}^{1-\alpha}\rho_{t_{i+1}}^{\alpha}$ (median difference 0.03 pp in $\epsilon$). Converged \meth{cW}{exact $W_2$} is far worse than linear mixing (SN Ia, 10-d gaps: median 29\% vs.\ 6\%).
-\end{block}
-
-\begin{block}{5. Unbalanced OT: Wasserstein--Fisher--Rao}
-WFR lets mass \textbf{move} (velocity $v$) \emph{and} \textbf{grow or fade in place} (rate $g$). It acts on the raw flux:
-\[
-\WFR^2(f_0,f_1)=\min_{\rho,v,g}\int_0^1\!\!\int \Big(\tfrac12 v^2+\tfrac{\ell^2}{2}g^2\Big)\rho\,d\lambda\,dt
-\quad\text{s.t.}\quad \partial_t\rho+\partial_\lambda(\rho v)=\rho\,g .
-\]
-The length $\ell$ sets the trade-off: moving a line further than $\sim\ell$ costs more than fading it out and growing it back elsewhere. Pure growth ($\ell\to0$) is the Fisher--Rao/Hellinger geometry: $\hat f=\big((1-\alpha)\sqrt{f_0}+\alpha\sqrt{f_1}\big)^2$. We pick $\ell=30$\,\AA{} on the dev models. The interpolant is the geodesic at time $\alpha$; with \emph{unknown} brightness it predicts $\F$ itself.
-\end{block}
-
 \end{column}
 \begin{column}{0.015\paperwidth}\end{column}
 
-% ================= COLUMN 3: CONSTRAINED WFR, WLF, RESULTS =================
-\begin{column}{0.315\paperwidth}
+% ================= COLUMN 3: RESULTS =================
+\begin{column}{0.3133\paperwidth}
 
-\begin{block}{6. Method 2: brightness-constrained WFR}
-We impose the brightness \emph{inside} the optimization:
-\[
-\hat f=\arg\min_{\mu\ge0,\ \sum_j\mu^j=\F_{t_i}}\ \frac{\WFR^2(f_{t_{i-1}},\mu)}{\alpha}+\frac{\WFR^2(\mu,f_{t_{i+1}})}{1-\alpha}.
-\]
-\begin{itemize}
-  \item \textbf{Solver.} Dynamic WFR on a finite-volume grid (bin masses + face fluxes), with a time node exactly at $\alpha$. The constraint is \emph{linear}, so the problem stays \emph{convex}. We solve it by barrier Newton with one extra KKT multiplier.
-  \item \textbf{Checks.} The constraint holds to $10^{-12}$. Pinning $\F$ to the free solution's mass reproduces the free path. As $\ell\to0$ it converges (2nd order) to the Fisher--Rao interpolant \emph{rescaled} to $\F$.
-\end{itemize}
-\textbf{When are M1 and M2 equal?} If the cost splits into shape and mass,
-$\mathcal D(A\rho,B\eta)=c\,W_2^2(\rho,\eta)+\gamma\,d^2(A,B)$, then with $\F$ fixed the mass term is constant and \textbf{M2 = M1 exactly}. WFR does not split. But in its Fisher--Rao limit the constrained minimizer is the free one rescaled, since in $\sqrt{\mu}$ coordinates the cost is Euclidean and the constraint is a sphere. So M2 and ``unbalanced + rescale'' can differ \emph{only through transport}.
-\end{block}
+\begin{block}{6. Results}
+Mean $\epsilon$ (\%) on the 6 held-out models (169 hidden epochs), 3000--10000\,\AA, Ia and II weighted equally.
+\begin{center}
+\setlength{\tabcolsep}{9pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{brightness hidden} & \multicolumn{3}{c}{brightness given} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Method & II & Ia & all & II & Ia & all \\
+\midrule
+\meth{cLin}{Linear}       & 5.30 & 22.93 & 14.12 & 3.67 & 20.30 & 11.99 \\
+\meth{cOT}{2024\_OT}      & 4.78 & \textbf{22.47} & \textbf{13.63} & 3.00 & 21.24 & 12.12 \\
+\meth{cW}{Exact $W_2$}    & 23.42 & 39.75 & 31.59 & 23.61 & 38.68 & 31.15 \\
+\meth{cWLF}{WLF (ours)}   & \textbf{4.12} & 26.25 & 15.18 & \textbf{2.29} & \textbf{18.48} & \textbf{10.38} \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small ``Hidden'': the baselines get the linearly interpolated brightness; WLF predicts it. ``Given'': every prediction is rescaled to the true $F_t$.}
 
-\begin{block}{7. Whole trajectory: Lagrangian flows}
-Two neighbours throw away the rest of the time series. A \meth{cWLF}{WLF} (Neklyudov et al.\ 2024) fits \emph{one} continuous unbalanced flow through \emph{all} training epochs of a model:
-particles at the bins with weights $w$ (flux) follow $\dot\lambda=v(t,\lambda)$, $\dot w=g(t,\lambda)\,w$. We minimize $\text{mean}|\log\hat f-\log f| + \beta\cdot$WFR action, starting from a log-flux spline. Epochs are thinned to spacing $\Delta\in\{5,10,20,30\}$ d, and the left-out ones are tested.
+\vskip1ex
+Median error against the gap between the two training spectra around $t$ (all 22 models):
 \begin{center}\includegraphics[width=0.97\linewidth]{figures/wlf_gap.pdf}\end{center}
 \end{block}
 
-\begin{block}{8. Results}
-{\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lcccc@{}}
-\toprule
- & \multicolumn{2}{c}{two spectra (258)} & \multicolumn{2}{c}{trajectory (169)}\\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Method & $\F$ hidden & $\F$ given & $\F$ hidden & $\F$ given\\
-\midrule
-Linear (raw flux)              & 11.40 & 8.91 & 14.12 & 11.99\\
-\meth{cW}{Exact $W_2$} (M1)    & 32.63 & 30.42 & -- & --\\
-\meth{cOT}{2024\_OT} (M1)      & 9.68 & \textbf{7.26} & \textbf{13.63} & 12.12\\
-\meth{cWFR}{WFR}, then rescale & \textbf{9.65} & 7.97 & 14.81 & \textbf{9.17}\\
-\meth{cWFR}{WFR constrained} (M2) & -- & 7.97 & -- & --\\
-\meth{cWLF}{WLF} (all epochs)  & -- & -- & 15.18 & 10.38\\
-\bottomrule
-\end{tabular}\\[0.4ex]
-Mean $\epsilon$ (\%), 3000--10000\,\AA, held-out models, Ia/II equally weighted. ``Hidden'': $\F$ from linear interpolation (WFR and WLF predict it). The two test sets differ.}
+\begin{alertblock}{Takeaways}
 \begin{itemize}
-  \item \textbf{Balanced OT fails once converged:} matching quantiles drags lines when the colour changes. What works is local growth and fading.
-  \item \textbf{M1 vs.\ M2:} constraining WFR changes its answer by a median of $3\times10^{-5}$ (L1), i.e.\ 7.97\% both ways. Transport over $\ell=30$\,\AA{} is too small to matter, so the constraint is equivalent to rescaling.
-  \item \textbf{Trajectory:} WLF is best on SN II (4.1\% vs.\ 4.8\%) and on gaps $\le$20 d, but it fails on long Ia gaps. The gain comes from using more epochs, not from transport ($|v|\approx0.04$\,\AA/d).
+  \item \textbf{The whole trajectory helps.} WLF is best on SN II (4.1\% vs.\ 4.8\%) and has the lowest median error in every SN II gap bin, and for SN Ia gaps $\le$20 d.
+  \item \textbf{Except over long SN Ia gaps.} At 30--45 d the Ia spectrum changes too much and the fitted path overshoots (median 90\% vs.\ 56\% linear); this one bin costs WLF the Ia mean.
+  \item \textbf{The gain is not transport.} The learned velocity is tiny ($|v|\approx0.04$\,\AA/d) and WLF stays close to its log-spline start: what helps is smooth growth and fading of each bin.
+  \item \textbf{Converged balanced OT is the worst method} (31.6\%): matching cumulative flux moves lines that do not move.
 \end{itemize}
-{\small\textbf{Limitations / next:} one split, no error bars; noiseless simulations only; let $\ell$ vary with wavelength; constrain $\F$ inside WLF.}
+\end{alertblock}
+
+\begin{block}{Limitations and next steps}
+One split, no error bars. Noiseless simulations only; next, the 141 observed supernovae. Constrain long gaps (e.g.\ penalize curvature of the path), and let $\ell$ vary with wavelength.
 \end{block}
 
-{\footnotesize \textbf{Refs:} Ramirez et al., A\&A 2024 (arXiv:2409.10701); Dessart et al.\ 2013, 2014; Chizat et al.\ 2018 / Liero et al.\ 2018 (WFR); Neklyudov et al., ICML 2024 (WLF).}
+{\footnotesize \textbf{References.} Ramirez et al., A\&A 2024 (arXiv:2409.10701) \quad Dessart et al., MNRAS 2013, 2014 \quad Neklyudov et al., ICML 2024 (arXiv:2310.10649)}
 
 \end{column}
 \begin{column}{0.015\paperwidth}\end{column}

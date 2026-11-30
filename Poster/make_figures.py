@@ -88,20 +88,34 @@ def load_triplet(reader):
     return d["wave"], a, t, b, (ta, tt, tb), (tt - ta) / (tb - ta)
 
 
-def fig_task(reader):
-    """The task: hide the middle spectrum of a triplet, rebuild it from its neighbours."""
-    wave, a, t, b, (ta, tt, tb), alpha = load_triplet(reader)
-    fig, ax = plt.subplots(figsize=(8.5, 3.3), constrained_layout=True)
-    scale = density(t).max()
-    for k, (y, tag, col, ls) in enumerate(((b, rf"$f_{{t_{{i+1}}}}$  ({tb:+.1f} d)  observed", INK, "-"),
-                                           (t, rf"$f_{{t_i}}$  ({tt:+.1f} d)  HIDDEN", MUTED, "--"),
-                                           (a, rf"$f_{{t_{{i-1}}}}$  ({ta:+.1f} d)  observed", INK, "-"))):
-        off = 1.15 * k
-        ax.plot(wave, density(y) / scale + off, color=col, ls=ls, lw=1.6)
-        ax.text(10050, off + 0.3, tag, va="bottom", ha="right", fontsize=12, color=col)
-    ax.text(7400, 1.15 + 0.5, "?", fontsize=40, color=MUTED, ha="center", va="center", weight="bold")
-    ax.set(xlabel="wavelength (Å)", yticks=[], xlim=(3000, 10050),
-           title=rf"SN Ia DDC15: reconstruct $f_{{t_i}}$ from its neighbours,  $\alpha=(t_i-t_{{i-1}})/(t_{{i+1}}-t_{{i-1}})={alpha:.2f}$")
+def fig_task(reader, model="DDC15", spacing=10.0):
+    """The task: a thinned trajectory of training spectra; rebuild a hidden epoch with alpha ~ 0.5."""
+    d = reader.ot_measures(model, window=(3000, 10000), phase_range=(-5, 30))
+    wave, mass, t = d["wave"], d["mass"], d["t"]
+    train = [0]
+    for k in range(1, len(t)):
+        if t[k] - t[train[-1]] >= spacing - 0.5:
+            train.append(k)
+    best = None   # hidden epoch: alpha closest to 0.5 over all training intervals
+    for a, b in zip(train[:-1], train[1:]):
+        for k in range(a + 1, b):
+            al = (t[k] - t[a]) / (t[b] - t[a])
+            if best is None or abs(al - 0.5) < abs(best[1] - 0.5):
+                best = (k, al)
+    h, alpha = best
+    rows = sorted(set(train) | {h}, key=lambda k: t[k])
+    fig, ax = plt.subplots(figsize=(6.4, 3.6), constrained_layout=True)
+    scale = density(mass[rows]).max()
+    for r, k in enumerate(rows):
+        off = 0.9 * r
+        is_h = k == h
+        ax.plot(wave, density(mass[k]) / scale + off, color=MUTED if is_h else INK, ls="--" if is_h else "-",
+                lw=1.4)
+        tag = rf"$t={t[k]:+.1f}$ d" + (rf"  hidden, $\alpha={alpha:.2f}$" if is_h else "  training")
+        ax.text(10080, off + 0.05, tag, va="bottom", ha="left", fontsize=11,
+                color=MUTED if is_h else INK, weight="bold" if is_h else "normal")
+    ax.set(xlabel="wavelength (Å)", yticks=[], xlim=(3000, 10000),
+           title=rf"SN Ia {model}, $\Delta={spacing:.0f}$ d")
     ax.grid(False)
     ax.spines["left"].set_visible(False)
     fig.savefig(OUT / "task.pdf")
@@ -142,20 +156,18 @@ def fig_real(reader):
         "2024_OT": interpolate(ra, rb, alpha, M=cost_matrix(wave), solver="paper", backend="numpy")[0][0],
     }
     preds = {k: v * F for k, v in shapes.items()}
-    wfr = predict(a, b, np.array([alpha]), wave, 30.0, 8)[0]["wfr"][0]
-    preds["WFR"] = wfr * F / wfr.sum()
     fig, axes = plt.subplots(1, 2, figsize=(8.5, 3.6), constrained_layout=True,
                              gridspec_kw=dict(width_ratios=[1.6, 1]))
     for ax, xlim in zip(axes, ((3000, 10000), (5600, 6700))):
         ax.plot(wave, density(t), color=INK, lw=2.4, label="truth")
-        for k in ("linear", "2024_OT", "exact W2", "WFR"):
+        for k in ("linear", "2024_OT", "exact W2"):
             ax.plot(wave, density(preds[k]), color=METHOD_COLORS[k], lw=1.5,
                     ls="--" if k == "linear" else "-", label=k)
         ax.set(xlim=xlim, xlabel="wavelength (Å)")
     axes[0].set(ylabel="flux density", title="hidden DDC15 spectrum, exact total imposed")
     axes[1].set(title="zoom: Si II 6355 Å")
     axes[1].axvline(6150, color=GRID, lw=1)
-    axes[0].legend(ncol=2)
+    axes[0].legend(ncol=1)
     fig.savefig(OUT / "real_triplet.pdf")
     plt.close(fig)
 
@@ -163,13 +175,13 @@ def fig_real(reader):
 def fig_wlf(run):
     """Median error vs gap for the trajectory benchmark (brightness hidden, all 22 models)."""
     best = json.loads((run / "summary.json").read_text())["selected"]
-    names = {"linear": "linear", "paper_ot": "2024_OT", "wfr_geodesic": "WFR", best: "WLF"}
+    names = {"linear": "linear", "paper_ot": "2024_OT", "exact_w2": "exact W2", best: "WLF"}
     df = pd.concat([pd.read_csv(f) for f in sorted(run.glob("*_d*.csv")) if not f.name.startswith("table")],
                    ignore_index=True)
     df = df[df.method.isin(names)].replace({"method": names})
     df["gap_bin"] = pd.cut(df.gap, [0, 10, 20, 30, 45])
     med = df.groupby(["type", "gap_bin", "method"], observed=True).hidden.median().unstack("method")
-    fig, axes = plt.subplots(1, 2, figsize=(8.5, 3.4), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(8.5, 4.3), constrained_layout=True)
     for ax, kind in zip(axes, ("II", "Ia")):
         m = med.loc[kind]
         x = [f"{iv.left}–{iv.right}" for iv in m.index]
@@ -189,7 +201,6 @@ def main():
     run = Path(sys.argv[2] if len(sys.argv) > 2 else "/scratch/ql2221/Claude/OT_project/wlf/run1")
     fig_supernova(reader)
     fig_task(reader)
-    fig_toy()
     fig_real(reader)
     fig_wlf(run)
 
