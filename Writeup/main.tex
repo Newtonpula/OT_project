@@ -251,6 +251,70 @@ Exact total supplied & 7.26\% & 7.98\% \\
 
 With brightness hidden, WFR led by 0.78 percentage points for Type Ia and trailed by 0.72 points for Type II. The type-balanced difference was only 0.03 points. Supplying the exact total reduced error for both methods and gave paper OT a 0.72-point lead overall.
 
+\section{Using the whole trajectory: Wasserstein Lagrangian flows}
+\label{sec:wlf}
+
+Every method so far sees two spectra and nothing else. But a model (or a well-observed supernova) gives a whole sequence of spectra, and the two endpoints throw most of it away. Wasserstein Lagrangian flows (WLF, Neklyudov et al.~\cite{neklyudov2024}) fit one continuous path of measures through \emph{all} observed marginals by minimizing an action. With the WFR Lagrangian, this is the unbalanced version of what we have been doing: a WFR geodesic between each pair of neighbours, but glued into one smooth flow instead of a broken line. So the question is whether seeing the rest of the trajectory helps, and whether transport helps on top of that.
+
+\subsection{Setup}
+For each of the 22 models we thin the sequence of epochs greedily to training epochs about $\Delta$ days apart, $\Delta\in\{5,10,20,30\}$, starting from the first, second or third epoch. Test epochs are the left-out epochs between two consecutive training epochs with $0.45\le\alpha\le0.55$, inside the Fig.~3 phase range of the type and with a gap of at most 45~d, exactly the Fig.~3 rule. Two-endpoint methods (linear, 2024\_OT, WFR geodesic) get only the bracketing pair; WLF gets every training epoch of the model. This gives 620 tests per method, 169 of them from the six held-out models (split seed 42). Note that this is a different test set from the 258 triplets of the previous section, so the numbers are not directly comparable.
+
+Here 2024\_OT is the authors' interpolant from Ramirez et al.~\cite{ramirez2024} (10 Sinkhorn iterations, reg $5\times10^{-7}$), and WFR geodesic is the one above (length 30~\AA{}, 8 steps). Brightness is hidden throughout: the shape methods get the linearly interpolated total $(1-\alpha)F_{t_a}+\alpha F_{t_b}$, and WFR and WLF predict the flux directly. We also report the score after rescaling to the exact total. Scores are Eq.~4 over 3000--10000~\AA{}, averaged within a model, then within a type, then the two types equally.
+
+\subsection{Our WLF}
+We use the primal WFR Lagrangian $\tfrac12 v^2+\tfrac{\ell^2}{2}g^2$ with $\ell=30$~\AA{}, rather than the neural min--max dual of the paper (we tried a tied Hamiltonian parametrization, $v=\ell^2\partial_x g$, which diverged, and an MLP potential, which was too slow on CPU). Each spectrum is a set of particles at the bin centres with weight equal to the flux in the bin (not normalized), moving and growing as
+\[
+\dot x = v(t,x),\qquad \dot w = g(t,x)\,w .
+\]
+The velocity $v$ and growth rate $g$ live on the wavelength grid, with four time knots per training interval and linear interpolation in between, so one flow covers the whole trajectory. We shoot from each training spectrum to the next (and backwards from the next to it) and minimize
+\[
+\text{mean}\,\bigl|\log \hat f - \log f\bigr| \;+\; \beta\cdot\text{action}.
+\]
+A test epoch is predicted from both sides and the two shots are combined geometrically, $\hat f=\hat f_{\rm fwd}^{1-\alpha}\hat f_{\rm bwd}^{\alpha}$. The flow starts with $v=0$ and $g$ equal to the time derivative of a shape-preserving (PCHIP) cubic spline of $\log f$ through the training epochs, i.e.\ at the best pure-growth trajectory; training is then free to replace growth by transport where that is cheaper. We use 400 Adam iterations and pick $\beta\in\{10^{-4},10^{-3},10^{-2}\}$ on the 16 development models only; $\beta=10^{-4}$ won.
+
+\subsection{Results}
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Trajectory benchmark, mean $\epsilon$ (Eq.~4, 3000--10000~\AA{}, type-balanced).}
+    \label{tab:wlf}
+    \begin{tabular}{lcccccc}
+        \hline
+        & \multicolumn{3}{c}{Brightness hidden} & \multicolumn{3}{c}{Exact total} \\
+        Method & II & Ia & all & II & Ia & all \\
+        \hline
+        \multicolumn{7}{l}{\emph{Six held-out models (169 tests)}} \\
+        Linear       & 5.30\% & 22.93\% & 14.12\% & 3.67\% & 20.30\% & 11.99\% \\
+        2024\_OT     & 4.78\% & 22.47\% & 13.63\% & 3.00\% & 21.24\% & 12.12\% \\
+        WFR geodesic & 5.45\% & 24.17\% & 14.81\% & 3.40\% & 14.93\% & 9.17\% \\
+        WLF          & 4.12\% & 26.25\% & 15.18\% & 2.29\% & 18.48\% & 10.38\% \\
+        \hline
+        \multicolumn{7}{l}{\emph{All 22 models, gap $\le30$~d (488 tests)}} \\
+        Linear       & 3.15\% & 12.34\% & 7.75\% & 2.48\% & 7.94\% & 5.21\% \\
+        2024\_OT     & 3.03\% & 10.67\% & 6.85\% & 2.17\% & 7.32\% & 4.75\% \\
+        WFR geodesic & 3.18\% & 10.36\% & 6.77\% & 2.30\% & 7.87\% & 5.09\% \\
+        WLF          & 2.16\% & 11.35\% & 6.75\% & 1.72\% & 7.44\% & 4.58\% \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{../wlf/outputs/trajectory_gap.png}
+    \caption{Median $\epsilon$ (brightness hidden) against the gap between the two training spectra bracketing the test epoch, all 22 models. Tests per bin: SN~II 95, 72, 60, 45; SN~Ia 120, 93, 48, 87.}
+    \label{fig:wlf-gap}
+\end{figure}
+
+\paragraph{The trajectory helps, up to about 30 days.} WLF has the lowest median error in every gap bin for SNe~II, and in the 0--10 and 10--20~d bins for SNe~Ia (e.g.\ 2.6\% against 4.5\% for linear at 0--10~d). For SNe~II this carries over to the means: 4.12\% against 4.78\% for 2024\_OT on the held-out models with brightness hidden, and 2.29\% against 3.00\% with the exact total.
+
+\paragraph{It breaks for long SN~Ia gaps.} In the 30--45~d SN~Ia bin (87 tests) WLF has a median error of 90\%, against 56\% for linear. Over such a gap the Ia spectrum changes a lot, and the log-flux path, fitted through the neighbouring epochs as well, overshoots. This one bin is why WLF loses on the overall SN~Ia mean in \cref{tab:wlf}. Restricted to gaps of at most 30~d, the four methods are within a point of each other on SN~Ia, and WLF is best on the type-balanced average, narrowly.
+
+\paragraph{The gain is not transport.} The learned velocity is tiny: the mean $|v|$ over the grid is about 0.04~\AA{}/d, i.e.\ about 1~\AA{} over a 30-day interval, much less than one 5~\AA{} bin. WLF's predictions are essentially those of its starting point, the log-flux spline: the two differ by a median of 0.05 percentage points in $\epsilon$, and the flow is better on only 37\% of the tests. Larger $\beta$ (more weight on the action) makes it slightly worse, not better. So everything WLF gains over the two-endpoint methods comes from using more epochs and interpolating $\log f$ smoothly in time, and nothing from moving mass in wavelength. This matches the conclusion of the Fig.~3 replication: for these spectra the useful operation is local growth and fading (a geometric mean is the two-point version of it), not transport.
+
+\paragraph{Brightness.} Supplying the exact total helps every method. WFR geodesic is then best overall on the held-out models (9.17\%), mostly through SN~Ia (14.93\%), as in the previous section, while WLF stays best on SN~II.
+
+\paragraph{Caveats.} One run (Slurm array jobs 25135277/25135301, CPU, outputs in \texttt{/scratch/ql2221/Claude/OT\_project/wlf/run1}). The selected $\beta$ is at the edge of the grid, but smaller $\beta$ only moves the flow closer to the spline. No error bars across splits.
+
 \clearpage
 \appendix
 
