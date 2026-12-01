@@ -69,48 +69,54 @@
 \begin{column}{0.3133\paperwidth}
 
 \begin{block}{1. Supernovae}
-A \textbf{supernova} is the explosion of a star; for a few weeks it can outshine its galaxy.
-\textcolor{cIa}{\textbf{Type Ia}} (exploding white dwarfs) have nearly uniform peak brightness and are used to measure cosmic distances.
-\textcolor{cII}{\textbf{Type II}} (collapsing massive stars) show hydrogen and stay bright on a $\sim$100-day plateau.
-
-Its \textbf{spectrum} $f_t(\lambda)$ (flux per wavelength) changes in \textbf{shape} (the continuum reddens, lines deepen and drift) and in \textbf{brightness} $F_t$ (it rises, then fades).
-\begin{center}\includegraphics[width=\linewidth]{figures/supernova.pdf}\end{center}
+A \textbf{supernova} is the explosion of a star. \textcolor{cIa}{\textbf{Type Ia}} (exploding white dwarfs) measure cosmic distances; \textcolor{cII}{\textbf{Type II}} (collapsing massive stars) stay bright on a $\sim$100-day plateau. Its \textbf{spectrum} $f_t(\lambda)$ (flux per wavelength) changes in \textbf{shape} (the continuum reddens, lines deepen and drift) and in \textbf{brightness} $F_t$ (it rises, then fades).
+\begin{center}\includegraphics[width=0.8\linewidth]{figures/supernova.pdf}\end{center}
 \end{block}
 
 \begin{block}{2. Data}
-Simulated (CMFGEN) spectral time series of Dessart et al.\ (2013, 2014), as in Ramirez et al.\ (2024): noiseless and dense, so every hidden spectrum has a ground truth.
+CMFGEN spectral time series of Dessart et al.\ (2013, 2014), as in Ramirez et al.\ (2024). \textbf{One model = one simulated explosion}: noiseless, so every hidden spectrum has a ground truth.
+\textcolor{cIa}{\textbf{Ia}}: delayed detonations that make different amounts of $^{56}$Ni (peak $M_V$ from $-19.7$ to $-17.8$). \textcolor{cII}{\textbf{II}}: $15\,M_\odot$ red supergiants of different radius and metallicity.
 \begin{center}
-\setlength{\tabcolsep}{10pt}\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{10pt}\renewcommand{\arraystretch}{1.2}
 \begin{tabular}{@{}lcc@{}}
 \toprule
- & \textcolor{cIa}{\textbf{SN Ia}} & \textcolor{cII}{\textbf{SN II}} \\
+ & \textcolor{cIa}{\textbf{SN Ia}}: 16 models & \textcolor{cII}{\textbf{SN II}}: 6 models \\
 \midrule
-models & 16 (DDC, PDDEL) & 6 ($15\,M_\odot$ RSG)\\
-phases used$^*$ & $-5$ to $30$ d & $-120$ to $0$ d\\
-spectra per model & 12--14 & 20--27\\
-spectra in total & 199 & 138\\
-median spacing & 2.7 d & 4.6 d\\
-\midrule
-bins per spectrum & \multicolumn{2}{c}{$J=1400$: 5\,\AA{} bins on 3000--10000\,\AA}\\
+\multicolumn{3}{@{}l}{\emph{full simulation} (used for training)}\\
+\quad phases$^*$ & $-22$ to $29$--$87$ d & $-145$ to $199$--$274$ d\\
+\quad spectra per model / total & 42--50 / 738 & 43--48 / 271\\
+\multicolumn{3}{@{}l}{\emph{test window} (Ramirez et al.\ Fig.~3)}\\
+\quad phases$^*$ & $-5$ to $30$ d & $-120$ to $0$ d\\
+\quad spectra per model / total & 12--14 / 199 & 20--27 / 138\\
+\quad median spacing & 2.7 d & 4.6 d\\
 \bottomrule
 \end{tabular}
 \end{center}
+Each spectrum: $J=1400$ bins of 5\,\AA{} on 3000--10000\,\AA. Brightness $F_t$ varies $\times50$ within the test window, $\times3\times10^4$ over the full simulations.
 {\small $^*$Phase 0 = peak (Ia), end of plateau (II). Also available: 141 \emph{observed} supernovae (no ground truth between observations; not used here).}
 \end{block}
 
 \begin{block}{3. Setting}
-Each model gives a time series of non-negative spectra
-\[
-\{f_{t_i}\}_{i=0}^N,\qquad f_{t_i}=(f^1_{t_i},\dots,f^J_{t_i})\in\mathbb R_+^J,\qquad F_{t_i}=\sum_{j=1}^J f^j_{t_i},
-\]
-and we want $\hat f_t$ for every $t\in[t_0,t_N]$. A spectrum is an \textbf{unnormalized measure}: its total $F_t$ changes with time.
+Each model gives spectra $f_{t_i}\in\mathbb R_+^J$, $i=0,\dots,N$, with brightness $F_{t_i}=\sum_j f^j_{t_i}$; we want $\hat f_t$ for every $t\in[t_0,t_N]$: an \textbf{unnormalized measure} whose total changes with time.
 
-\textbf{Benchmark.} Thin each series to training spectra $\approx\Delta$ days apart, $\Delta\in\{5,10,20,30\}$. Hide an epoch $t$ between two training epochs $t_{i}<t<t_{i+1}$ with
-$\alpha=\frac{t-t_{i}}{t_{i+1}-t_{i}}\in[0.45,0.55]$ and gap $\le45$ d. Brightness is hidden too. Error (Ramirez et al., Eq.~4):
-\[
-\epsilon=\frac1J\sum_{j=1}^J\frac{|\hat f^j_t-f^j_t|}{f^j_t}.
-\]
-6 models are \textbf{held out} (169 tests); $\beta$ is tuned on the other 16.
+\textbf{Benchmark.} \emph{Train}: thin one model's full simulation to spectra $\approx\Delta$ days apart (3 start offsets). \emph{Test}: hide a spectrum between two training spectra, $\alpha=\frac{t-t_i}{t_{i+1}-t_i}\in[0.45,0.55]$, in the test window, gap $\le45$ d; its brightness is hidden too.
+\begin{center}
+\setlength{\tabcolsep}{7pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}cc|cc|cc|cc@{}}
+\toprule
+ & & \multicolumn{2}{c|}{train spectra per fit} & \multicolumn{2}{c|}{\textbf{held-out tests}} & \multicolumn{2}{c}{dev tests} \\
+$\Delta$ & gap & \textcolor{cIa}{Ia} & \textcolor{cII}{II} & \textcolor{cIa}{Ia} & \textcolor{cII}{II} & \textcolor{cIa}{Ia} & \textcolor{cII}{II} \\
+\midrule
+5 d  & 5--10 d  & 8--16 & 29--32 & 30 & 30 & 90 & 67 \\
+10 d & 10--19 d & 5--9  & 21--24 & 24 & 20 & 69 & 50 \\
+20 d & 20--28 d & 3--5  & 14--17 & 12 & 19 & 36 & 41 \\
+30 d & 30--38 d & 2--4  & 9--12  & 22 & 12 & 65 & 33 \\
+\midrule
+\multicolumn{4}{@{}l|}{total (models)} & \multicolumn{2}{c|}{\textbf{169} (4+2)} & \multicolumn{2}{c}{451 (12+4)}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{No learning across supernovae}: each method sees only the training spectra of the supernova it predicts; the dev models only choose $\beta$. A test = (model, $\Delta$, offset, hidden epoch); offsets overlap, so the 169 held-out tests cover 73 distinct hidden spectra (33 Ia, 40 II).
 \end{block}
 
 \end{column}
@@ -190,7 +196,7 @@ with Adam (400 iterations). Start: $v=0$ and $g=\partial_t$ of a monotone (PCHIP
 \begin{column}{0.3133\paperwidth}
 
 \begin{block}{6. Results}
-Mean $\epsilon$ (\%) on the 6 held-out models (169 hidden epochs), 3000--10000\,\AA, Ia and II weighted equally.
+Error (Ramirez et al., Eq.~4) $\epsilon=\frac1J\sum_{j}|\hat f^j_t-f^j_t|/f^j_t$. Mean $\epsilon$ (\%) on the 6 held-out models (DDC10, DDC25, PDDEL1, PDDEL11; m15mlt3, m15z2m3; 169 tests), 3000--10000\,\AA, Ia and II weighted equally.
 \begin{center}
 \setlength{\tabcolsep}{9pt}\renewcommand{\arraystretch}{1.35}\large
 \begin{tabular}{@{}lcccccc@{}}
