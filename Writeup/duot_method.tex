@@ -1,0 +1,146 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,mathtools,graphicx,float}
+\usepackage[margin=1in]{geometry}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\emergencystretch=1.5em
+
+\title{Unbalanced optimal transport with the brightness imposed at the hidden time\\[0.3ex]\large Method notes and first experiments (code: \texttt{duot/})}
+\author{Yixiao, Sara, Qi}
+
+\begin{document}
+\maketitle
+
+\section{Task}
+A supernova is observed as a sparse sequence of spectra. Each spectrum $f_t\in\mathbb R_+^J$ is the flux in $J=1400$ bins of 5~\AA{} on 3000--10000~\AA{}; it is \emph{not} a probability distribution, because its total, the brightness
+\[
+F_t=\sum_{j=1}^J f_t^j ,
+\]
+changes with time. We reconstruct a hidden spectrum $f_t$ at a time $t_a<t<t_b$ from the two observed spectra around it, with
+\[
+\alpha=\frac{t-t_a}{t_b-t_a}.
+\]
+\textbf{Partial information.} The brightness $F_t$ at the hidden time is given (in practice it comes from photometry, which is measured far more often than spectra). The spectrum itself is not.
+
+\textbf{Test.} The single-pair test of Ramirez et al.~\cite{ramirez2024} (their Fig.~3) on the CMFGEN models: all triplets of model epochs inside the phase window of the type (SN~Ia $-5$ to 30~d, SN~II $-120$ to 0~d) with $\alpha\in[0.45,0.55]$ and $t_b-t_a\le45$~d. That is 1102 triplets (644 Ia, 458 II); 258 of them come from six held-out models (DDC10, DDC25, PDDEL1, PDDEL11; m15mlt3, m15z2m3), the other 16 models are used to choose settings. Error: the paper's Eq.~4, $\epsilon=\frac1J\sum_j|\hat f^j_t-f^j_t|/f^j_t$ over 3000--10000~\AA{}, averaged over the triplets of a model, over the models of a type, and then over the two types with equal weight.
+
+\section{What the 2024 method does}
+Ramirez et al.\ normalize the two spectra to unit sum, compute an entropic $W_2$ barycenter with weights $(1-\alpha,\alpha)$ (POT \texttt{ot.bregman.barycenter}, 10 Sinkhorn iterations, $\mathrm{reg}=5\times10^{-7}$, cost $(j-k)^2$ on bin indices divided by its maximum), and multiply the result by the brightness. Two things go wrong:
+\begin{itemize}
+    \item \textbf{It is balanced.} Brightness is removed and put back by hand; the interpolation never sees it.
+    \item \textbf{It does not transport.} With such a narrow kernel and ten iterations almost no mass moves: the result is essentially the bin-wise geometric mean $f_{t_a}^{1-\alpha}f_{t_b}^{\alpha}$ (normalized). Run to convergence, the 1-D $W_2$ barycenter averages quantile functions, i.e.\ pairs wavelengths with the same \emph{cumulative} flux; when the continuum reddens, every line is dragged by 100--200~\AA{} and the error is far worse than linear interpolation. Their method works because it is, in effect, a geometric mean.
+\end{itemize}
+
+\section{Method}
+\subsection{Paths of unnormalized spectra}
+We interpolate along a path of non-negative spectra $\rho_s$, $s\in[0,1]$ (time rescaled to the gap), with $\rho_0=f_{t_a}$ and $\rho_1=f_{t_b}$. Flux changes in two ways: it moves in wavelength with velocity $v_s(x)$, and it grows or fades in place with \emph{log-growth rate} $g_s(x)$:
+\begin{equation}
+\partial_s\rho+\partial_x(\rho\,v)=g\,\rho .
+\label{eq:continuity}
+\end{equation}
+No flux leaves the window ($v=0$ at 3000 and 10000~\AA{}); the total changes only through $g$. This is the setting of unbalanced (Wasserstein--Fisher--Rao type) optimal transport.
+
+\subsection{The action: unbalanced OT in the magnitude geometry}
+Among all paths we take the one of least action
+\begin{equation}
+\mathcal A[\rho,v,g]=\int_0^1\Big[\sum_{\text{bins}}\tfrac12\,g^2\;+\;\sum_{\text{faces}}\tfrac12\Big(\frac{v}{\ell}\Big)^2\Big]\,ds .
+\label{eq:action}
+\end{equation}
+\begin{itemize}
+    \item \textbf{Growth} costs the square of the rate of change of $\log\rho$: changing a bin by $\Delta m$ magnitudes costs the same whatever its flux. Standard WFR instead uses the Fisher--Rao cost $\tfrac12 g^2\rho$, which weights each bin by its flux.
+    \item \textbf{Transport} costs the square of the velocity, measured in Doppler units (km/s between bin centres, $c\ln(\lambda_{j+1}/\lambda_j)$), relative to a velocity scale $\ell$. Spectral lines shift by Doppler shifts, so velocity, not wavelength, is the natural ground metric.
+    \item \textbf{Why no flux weights.} Both terms are invariant under $\rho\mapsto c\rho$, so the method does not depend on the flux units and treats every bin alike, exactly like the error measure Eq.~4 (a relative error per bin). Faint regions (the UV, line troughs) count as much as bright ones.
+    \item \textbf{No transport} ($\ell\to0$): each bin evolves alone and $\log\rho_s$ is linear in $s$, so the path is the geometric mean, $\rho_s=f_{t_a}^{1-s}f_{t_b}^{s}$. The geometric mean, which is what the 2024 method effectively computes, is therefore the no-transport limit of our action; transport is added on top of it.
+\end{itemize}
+
+\subsection{The brightness as a constraint at the hidden time}
+The given brightness enters as an equality constraint on the path at the hidden time:
+\begin{equation}
+\min_{\rho,v,g}\ \mathcal A[\rho,v,g]\quad\text{s.t.}\quad \eqref{eq:continuity},\quad \rho_0=f_{t_a},\quad \rho_1=f_{t_b},\quad \sum_j\rho_\alpha^j=F_t ,
+\label{eq:problem}
+\end{equation}
+and the prediction is $\hat f_t=\rho_\alpha$. This is \emph{not} the same as computing the path without the constraint and rescaling its value at $\alpha$ afterwards: the constraint bends the whole path, on both sides of $\alpha$, and how it distributes the brightness over wavelength depends on the geometry. Below, first the case without transport, where everything is explicit, then the general case.
+
+\subsubsection{Without transport: closed form}
+Write $y_j(s)=\log\rho^j_s$. Without transport the action is $\sum_j\int_0^1\frac12\dot y_j^2\,ds$, so on $[0,\alpha]$ and on $[\alpha,1]$ each $y_j$ is linear. Only the values at the hidden time, $z_j=y_j(\alpha)$, are free, and
+\[
+\int_0^1\tfrac12\dot y_j^2\,ds=\frac{(z_j-y_j(0))^2}{2\alpha}+\frac{(y_j(1)-z_j)^2}{2(1-\alpha)}
+=\frac{(z_j-\hat z_j)^2}{2\alpha(1-\alpha)}+\text{const},\qquad \hat z_j=(1-\alpha)\log f^j_{t_a}+\alpha\log f^j_{t_b}.
+\]
+So \eqref{eq:problem} reduces to
+\begin{equation}
+\min_z\ \sum_j(z_j-\hat z_j)^2\quad\text{s.t.}\quad\sum_je^{z_j}=F_t .
+\label{eq:node}
+\end{equation}
+Without the constraint $z=\hat z$, the geometric mean. With it, the Lagrange condition is
+\begin{equation}
+z_j-\hat z_j=\lambda\,e^{z_j},
+\qquad\text{i.e.}\qquad
+\log\hat f^j_t-\log\big(\text{geometric mean}\big)_j=\lambda\,\hat f^j_t ,
+\label{eq:lagrange}
+\end{equation}
+\textbf{the change in log flux of a bin is proportional to the flux of that bin}: if the supernova is brighter than the geometric mean, the extra light goes mostly into the bright parts of the spectrum, and faint regions barely change. Solving \eqref{eq:lagrange} for $z_j$ gives the Lambert $W$ function, $z_j=\hat z_j-W_0(-\lambda e^{\hat z_j})$, and the single multiplier $\lambda$ is fixed by the brightness, $\sum_je^{z_j(\lambda)}=F_t$, a monotone one-dimensional equation (we use Brent's method; $\lambda<0$ when the target is fainter than the geometric mean, $\lambda>0$ when brighter). On the principal branch $\lambda\le1/(e\,\max_je^{\hat z_j})$, which caps how much brighter than the geometric mean the bright bins can become; for 9 of the 1102 triplets (7 of them SN~II) the target is beyond that cap. There the minimizer of \eqref{eq:node} puts the excess into a single bin, so the problem in this form is not well posed; we report those triplets separately (see \cref{sec:open}).
+
+\paragraph{Why the geometry matters.} In other geometries the same constraint is just a rescaling:
+\begin{itemize}
+    \item \emph{Fisher--Rao (the growth part of standard WFR).} In $\sqrt{\rho}$ coordinates the action is Euclidean and $\sum_j\rho^j=F$ is a sphere, so the constrained node is the unconstrained one projected radially onto the sphere: the rescaled square-root mean.
+    \item \emph{KL barycenter.} $\min_\mu(1-\alpha)\mathrm{KL}(\mu\|f_{t_a})+\alpha\,\mathrm{KL}(\mu\|f_{t_b})$ s.t.\ $\sum_j\mu_j=F$ gives $\mu\propto f_{t_a}^{1-\alpha}f_{t_b}^{\alpha}$: the rescaled geometric mean.
+\end{itemize}
+In the magnitude geometry the constraint changes the shape of the prediction, not only its scale.
+
+\subsubsection{With transport: the constraint built into the parametrization}
+\paragraph{Discretization.} Time: $K=8$ steps with nodes $0=s_0<\dots<s_8=1$, four uniform steps on each side of $\alpha$, so $s_4=\alpha$ exactly. Unknowns: the log masses $y_{k,j}$ at the interior nodes and the transfers $\phi_{k,j}$, the mass moved from bin $j$ to bin $j+1$ during step $k$ ($\phi_{k,0}=\phi_{k,J}=0$). With $m=e^y$, the step means $\bar m_{k,j}=\frac12(m_{k,j}+m_{k+1,j})$ and $\bar m_{k,j+\frac12}=\frac12(\bar m_{k,j}+\bar m_{k,j+1})$, the discrete growth and velocity are
+\[
+g_{k,j}\,\Delta s_k=(y_{k+1,j}-y_{k,j})+\frac{\phi_{k,j}-\phi_{k,j-1}}{\bar m_{k,j}},\qquad
+v_{k,j+\frac12}\,\Delta s_k=\frac{\phi_{k,j}\,\Delta x_j}{\bar m_{k,j+\frac12}},
+\]
+($\Delta x_j$ = Doppler distance between bin centres), which is \eqref{eq:continuity} on every bin and step: what transport does not explain is growth. The discrete action is
+\[
+\mathcal A_h=\sum_{k=0}^{7}\frac{1}{2\Delta s_k}\Big[\sum_j(g_{k,j}\Delta s_k)^2+\sum_j\Big(\frac{v_{k,j+\frac12}\Delta s_k}{\ell}\Big)^2\Big].
+\]
+With $\phi=0$ it is exactly the no-transport action above.
+
+\paragraph{The constraint.} The brightness constraint is a single equation on the node at $\alpha$. We remove it by parametrizing that node as
+\begin{equation}
+y_{4,j}=w_j+\log F_t-\log\sum_ie^{w_i},\qquad w\in\mathbb R^J\ \text{free},
+\label{eq:param}
+\end{equation}
+which satisfies $\sum_je^{y_{4,j}}=F_t$ exactly for every $w$ and reaches every spectrum with that brightness ($w$ is defined up to an additive constant, which the objective does not see). The other unknowns are free, so \eqref{eq:problem} becomes an unconstrained minimization of $\mathcal A_h$ over $(y_{k\neq4},w,\phi)$. We minimize it with L-BFGS (PyTorch, double precision, strong-Wolfe line search, at most 500 iterations), starting from the no-transport solution (the closed form above, $\phi=0$), so transport can only lower the action from there. The positivity of the masses is automatic ($m=e^y$).
+
+\paragraph{Checks.} With $\ell\to0$ the solver returns the closed form exactly; the brightness of the returned node equals $F_t$ to machine precision for every $\ell$.
+
+\section{First results}
+\label{sec:results}
+\paragraph{E1: geometry and constraint, no transport} (\texttt{duot/e1\_growth.py}). All 1102 triplets. Baselines interpolate the normalized spectra and multiply by $F_t$: linear; square-root mean (= Fisher--Rao, constrained or rescaled); geometric mean; the 2024 method reproduced from the authors' code. On the 1093 triplets where the constraint is feasible:
+\begin{center}
+\begin{tabular}{lcccccc}
+\hline
+& \multicolumn{3}{c}{held-out (6 models)} & \multicolumn{3}{c}{development (16 models)}\\
+Method & II & Ia & all & II & Ia & all \\
+\hline
+Linear, rescaled & 4.72 & 11.50 & 8.11 & 8.78 & 12.85 & 10.82\\
+Square-root (Fisher--Rao), rescaled & 4.14 & 10.86 & 7.50 & 6.77 & 12.20 & 9.48\\
+2024 method, rescaled & 3.82 & 10.36 & 7.09 & 4.92 & 11.70 & 8.31\\
+Geometric mean, rescaled & \textbf{3.61} & 10.35 & 6.98 & \textbf{4.78} & 11.70 & 8.24\\
+\textbf{Magnitude geometry, brightness imposed at $\alpha$} & 3.78 & \textbf{9.74} & \textbf{6.76} & 5.00 & \textbf{10.79} & \textbf{7.89}\\
+\hline
+\end{tabular}
+\end{center}
+(Eq.~4, \%, type-balanced.) The magnitude geometry is the right one for growth: the geometric mean beats the square-root (Fisher--Rao) and linear means, and the 2024 method is close to it. Imposing the brightness at the hidden time in this geometry, instead of rescaling afterwards, lowers the error further, by 0.2--0.4 points overall. The gain is entirely on SN~Ia (10.35 $\to$ 9.74 held-out); on SN~II it is slightly worse (3.61 $\to$ 3.78). It wins on 41\% of the triplets, so the mean gain comes from a subset (mostly larger SN~Ia gaps).
+
+\paragraph{E2: does transport help?} (\texttt{duot/e2\_sweep.py}, random sample of 160 development triplets, Doppler ground metric.)
+Running; results will be added here. (On the single DDC15 triplet: $\ell\le300$~km/s leaves $\epsilon$ unchanged at 20.0\%, $\ell=1000$ gives 20.1\%, $\ell=3000$ gives 25.7\%, against 24.2\% for the rescaled geometric mean.)
+%E2TABLE
+
+\section{Open questions}
+\label{sec:open}
+\begin{itemize}
+    \item \textbf{Transport.} See E2. On a 31-day SN~Ia gap (DDC15), $\ell\le300$~km/s changes nothing and $\ell\ge1000$~km/s makes the prediction worse: with a large $\ell$, transport starts to explain colour changes by moving flux, the failure mode of balanced $W_2$.
+    \item \textbf{SN~II and the infeasible triplets.} Putting all of the brightness change into the bright bins is too strong for SN~II. A one-parameter family between the two geometries, with growth cost $\frac12 g^2\rho^{2q}$ (geodesics $\rho^q$ linear; $q=\frac12$ Fisher--Rao, $q\to0$ magnitudes), gives a constraint correction $\delta\log\rho_j\propto\rho_j^{1-2q}$, from uniform rescaling ($q=\frac12$) to fully flux-weighted ($q=0$).
+    \item \textbf{Full held-out run} with the setting chosen on the development models.
+\end{itemize}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+\end{document}
