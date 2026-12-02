@@ -130,13 +130,28 @@ Geometric mean, rescaled & \textbf{3.61} & 10.35 & 6.98 & \textbf{4.78} & 11.70 
 (Eq.~4, \%, type-balanced.) The magnitude geometry is the right one for growth: the geometric mean beats the square-root (Fisher--Rao) and linear means, and the 2024 method is close to it. Imposing the brightness at the hidden time in this geometry, instead of rescaling afterwards, lowers the error further, by 0.2--0.4 points overall. The gain is entirely on SN~Ia (10.35 $\to$ 9.74 held-out); on SN~II it is slightly worse (3.61 $\to$ 3.78). It wins on 41\% of the triplets, so the mean gain comes from a subset (mostly larger SN~Ia gaps).
 
 \paragraph{E2: does transport help?} (\texttt{duot/e2\_sweep.py}, random sample of 160 development triplets, Doppler ground metric.)
-Running; results will be added here. (On the single DDC15 triplet: $\ell\le300$~km/s leaves $\epsilon$ unchanged at 20.0\%, $\ell=1000$ gives 20.1\%, $\ell=3000$ gives 25.7\%, against 24.2\% for the rescaled geometric mean.)
-%E2TABLE
+159 of the 160 triplets are feasible (Eq.~4, \%, type-balanced; $\Delta\mathcal A/\mathcal A_0$ = how much transport lowers the no-transport action; $|v|$ in km/s per gap):
+\begin{center}
+\begin{tabular}{lccccc}
+\hline
+Method & II & Ia & all & $\Delta\mathcal A/\mathcal A_0$ (med./max) & max $|v|$\\
+\hline
+Geometric mean, rescaled & \textbf{4.42} & 12.90 & 8.66 & -- & --\\
+2024 method, rescaled & 4.57 & 12.90 & 8.74 & -- & --\\
+Brightness imposed, $\ell=0$ & 4.68 & \textbf{12.08} & \textbf{8.38} & -- & --\\
+\quad with transport, $\ell=30$ km/s & 4.68 & 12.08 & 8.38 & 0.003\% / 0.04\% & 0.8\\
+\quad $\ell=100$ km/s & 4.68 & 12.08 & 8.38 & 0.03\% / 0.4\% & 8\\
+\quad $\ell=300$ km/s & 4.68 & 12.08 & 8.38 & 0.2\% / 2.7\% & 61\\
+\quad $\ell=1000$ km/s & 4.72 & 12.24 & 8.48 & 1.9\% / 12.5\% & 408\\
+\hline
+\end{tabular}
+\end{center}
+Transport does not help. Up to $\ell=300$~km/s it lowers the action by less than 3\% and changes no triplet's error by more than $3\times10^{-4}$ points; at $\ell=1000$~km/s it lowers the action more and the error goes up. In this geometry, bin-wise growth already explains the evolution between two spectra a few weeks apart, and flux moved in wavelength mostly mimics colour change instead of following lines. (L-BFGS stopped at its 500-iteration cap in every case, so the transport solutions are not fully converged; they start from the no-transport solution and only lower its action.) The method's gain over the 2024 method comes from the brightness constraint in the magnitude geometry, not from transport.
 
 \section{Open questions}
 \label{sec:open}
 \begin{itemize}
-    \item \textbf{Transport.} See E2. On a 31-day SN~Ia gap (DDC15), $\ell\le300$~km/s changes nothing and $\ell\ge1000$~km/s makes the prediction worse: with a large $\ell$, transport starts to explain colour changes by moving flux, the failure mode of balanced $W_2$.
+    \item \textbf{Transport.} E2 shows no gain. On a 31-day SN~Ia gap (DDC15), $\ell\le300$~km/s changes nothing and $\ell\ge1000$~km/s makes the prediction worse: with a large $\ell$, transport starts to explain colour changes by moving flux, the failure mode of balanced $W_2$.
     \item \textbf{SN~II and the infeasible triplets.} Putting all of the brightness change into the bright bins is too strong for SN~II. A one-parameter family between the two geometries, with growth cost $\frac12 g^2\rho^{2q}$ (geodesics $\rho^q$ linear; $q=\frac12$ Fisher--Rao, $q\to0$ magnitudes), gives a constraint correction $\delta\log\rho_j\propto\rho_j^{1-2q}$, from uniform rescaling ($q=\frac12$) to fully flux-weighted ($q=0$).
     \item \textbf{Full held-out run} with the setting chosen on the development models.
 \end{itemize}
