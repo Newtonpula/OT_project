@@ -343,7 +343,7 @@ A test epoch is predicted from both sides and the two shots are combined geometr
 \section{Least action with a learned potential}
 \label{sec:lam}
 
-From here on we evaluate only the setting in which the brightness of the hidden epoch is \emph{not} given: the shape baselines get the linearly interpolated total $(1-\alpha)F_{t_a}+\alpha F_{t_b}$, and our method predicts the flux directly. We also rename the 2024\_OT interpolant of Ramirez et al.\ to OT. The test set, metric and weighting are those of \cref{sec:wlf} (169 tests from the six held-out models, Eq.~4 over 3000--10000~\AA{}, averaged within a model, within a type, then the two types equally).
+From here on we evaluate only the setting in which the brightness of the hidden epoch is \emph{not} given: the shape baselines get the linearly interpolated total $(1-\alpha)F_{t_a}+\alpha F_{t_b}$, and our method predicts the flux directly. We also rename the 2024\_OT interpolant of Ramirez et al.\ to ``OT'' (in quotation marks: with 10 Sinkhorn iterations it barely transports mass). The test set, metric and weighting are those of \cref{sec:wlf} (169 tests from the six held-out models, Eq.~4 over 3000--10000~\AA{}, averaged within a model, within a type, then the two types equally).
 
 \subsection{Why the two endpoints are not enough}
 With brightness hidden, most of the error is brightness. On the held-out SN~Ia tests the linearly interpolated total is off by 21\% on average, and by 62\% for gaps of 30--45~d: such gaps straddle maximum light, and two spectra on either side of the peak cannot see it. For SN~II the same number is only about 3\%. SN~Ia light curves are regular, though, so the development models know what happens between the two epochs. The question is how to bring that knowledge in while keeping a path that is derived from a least-action principle and that passes exactly through the two given spectra.
@@ -383,7 +383,7 @@ so $q$ equals the given spectra at both ends (``anchored''). For a development m
         Method & II & Ia & all \\
         \hline
         Linear & 5.30\% & 22.93\% & 14.12\% \\
-        OT (Ramirez et al.\ 2024) & 4.78\% & 22.47\% & 13.63\% \\
+        ``OT'' (Ramirez et al.\ 2024) & 4.78\% & 22.47\% & 13.63\% \\
         Exact $W_2$ & 23.42\% & 39.75\% & 31.59\% \\
         \hline
         WFR geodesic ($c=0$) & 5.45\% & 24.16\% & 14.81\% \\
@@ -400,11 +400,11 @@ so $q$ equals the given spectra at both ends (``anchored''). For a development m
     \label{fig:lam-gap}
 \end{figure}
 
-\paragraph{Least action wins on both types.} 10.11\% against 13.63\% for OT and 14.12\% for linear on the held-out models; SN~Ia 15.77\% against 22.47\%, SN~II 4.45\% against 4.78\%. It also has the lowest median error in every gap bin of \cref{fig:lam-gap} (tied with OT for SN~II gaps under 10~d), and the margin grows with the gap (SN~Ia, 10--20~d: 5.7\% against 13.0\% for OT).
+\paragraph{Least action wins on both types.} 10.11\% against 13.63\% for ``OT'' and 14.12\% for linear on the held-out models; SN~Ia 15.77\% against 22.47\%, SN~II 4.45\% against 4.78\%. It also has the lowest median error in every gap bin of \cref{fig:lam-gap} (tied with ``OT'' for SN~II gaps under 10~d), and the margin grows with the gap (SN~Ia, 10--20~d: 5.7\% against 13.0\% for ``OT'').
 
 \paragraph{The gain is mostly the template.} The reference alone gets 10.25\%. Least action improves on it by 0.14 points overall, almost all on SN~II (4.45\% against 4.71\%), where the template is less reliable and the path stays closer to the WFR geodesic. So the physics of the path matters less than the information the potential brings in, and the method should be read as a principled way to fuse a learned prior with the two observed spectra, which it matches exactly.
 
-\paragraph{Example.} On the DDC15 triplet of the poster (dev model, $\Delta=15$~d, hidden $+4.2$~d between $-3.7$ and $+12.4$~d), $\epsilon$ is 9.0\% for least action against 14.9\% (OT), 19.1\% (linear) and 48.9\% (exact $W_2$). Its total flux is within 0.2\% of the truth, while the linearly interpolated total is 5\% low.
+\paragraph{Example.} On the DDC15 triplet of the poster (dev model, $\Delta=15$~d, hidden $+4.2$~d between $-3.7$ and $+12.4$~d), $\epsilon$ is 9.0\% for least action against 14.9\% (``OT''), 19.1\% (linear) and 48.9\% (exact $W_2$). Its total flux is within 0.2\% of the truth, while the linearly interpolated total is 5\% low.
 
 \paragraph{Caveats.} One split and no error bars. The template needs other supernovae of the same type with known phases, which holds for these simulations but has to be checked on observed supernovae. $c$ is one global number; it could depend on type and phase.
 

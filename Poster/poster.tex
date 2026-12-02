@@ -130,7 +130,7 @@ $\Delta$ & gap & \textcolor{cIa}{Ia} & \textcolor{cII}{II} & \textcolor{cIa}{Ia}
 Each baseline sees only the two training spectra around $t$; brightness is interpolated linearly, $\hat F_t=(1-\alpha)F_{t_i}+\alpha F_{t_{i+1}}$.
 \begin{itemize}
   \item \meth{cLin}{Linear}: $\hat f_t=(1-\alpha)f_{t_i}+\alpha f_{t_{i+1}}$.
-  \item \meth{cOT}{OT} (Ramirez et al.\ 2024): normalize $\rho=f/F$, entropic $W_2$ barycenter with 10 Sinkhorn iterations (reg $5\times10^{-7}$), rescale by $F$. Stopped this early it barely moves mass ($\sim$10\,\AA): it is $\approx$ the pixel-wise geometric mean $\rho_{t_i}^{1-\alpha}\rho_{t_{i+1}}^{\alpha}$.
+  \item \meth{cOT}{``OT''} (Ramirez et al.\ 2024): normalize $\rho=f/F$, entropic $W_2$ barycenter with 10 Sinkhorn iterations (reg $5\times10^{-7}$), rescale by $F$. Stopped this early it barely moves mass ($\sim$10\,\AA): it is $\approx$ the pixel-wise geometric mean $\rho_{t_i}^{1-\alpha}\rho_{t_{i+1}}^{\alpha}$.
   \item \meth{cW}{Exact $W_2$}: the same barycenter run \emph{to convergence}. In 1-D it averages quantile functions,
   $Q_{\rho_t}=(1-\alpha)Q_{\rho_{t_i}}+\alpha\,Q_{\rho_{t_{i+1}}}$,
   so it pairs wavelengths with the \emph{same cumulative flux}. When the continuum reddens, this drags lines by 100--200\,\AA{} and splits them (example in \S5).
@@ -177,7 +177,7 @@ with the unnormalized $\mathrm{KL}(\rho\|q)=\sum_j\rho_j\log\frac{\rho_j}{q_j}-\
 \textbf{Solve.} The action is convex, so the path is a \textbf{unique minimum}. Newton on a finite-volume grid (8 time steps, one node at $t$). $c=0$: plain move+grow path; $c\to\infty$: the template. $c=0.3$, chosen on the development models. \textbf{Predict} $\hat f_t=\rho_t$: shape \emph{and} brightness.
 
 \vskip1ex
-\textbf{Example: a real SN Ia spectrum.} DDC15 (a dev model; template from the other 11 dev Ia) thinned to $\Delta=15$ d; hidden epoch $+4.2$ d between training spectra at $-3.7$ and $+12.4$ d, brightness not given. Error $\epsilon$: \meth{cLin}{linear} 19.1\%, \meth{cOT}{OT} 14.9\%, \meth{cW}{exact $W_2$} 48.9\% (it splits Si\,\textsc{ii}), \meth{cLA}{least action} 9.0\% (brightness within 0.2\%; the baselines' are 5--9\% low).
+\textbf{Example: a real SN Ia spectrum.} DDC15 (a dev model; template from the other 11 dev Ia) thinned to $\Delta=15$ d; hidden epoch $+4.2$ d between training spectra at $-3.7$ and $+12.4$ d, brightness not given. Error $\epsilon$: \meth{cLin}{linear} 19.1\%, \meth{cOT}{``OT''} 14.9\%, \meth{cW}{exact $W_2$} 48.9\% (it splits Si\,\textsc{ii}), \meth{cLA}{least action} 9.0\% (brightness within 0.2\%; the baselines' are 5--9\% low).
 \begin{center}\includegraphics[width=0.97\linewidth]{figures/real_triplet.pdf}\end{center}
 \end{alertblock}
 
@@ -196,7 +196,7 @@ Error (Ramirez et al., Eq.~4) $\epsilon=\frac1J\sum_{j}|\hat f^j_t-f^j_t|/f^j_t$
 Method & \textcolor{cII}{II} & \textcolor{cIa}{Ia} & all \\
 \midrule
 \meth{cLin}{Linear}              & 5.30 & 22.93 & 14.12 \\
-\meth{cOT}{OT}                   & 4.78 & 22.47 & 13.63 \\
+\meth{cOT}{``OT''}                   & 4.78 & 22.47 & 13.63 \\
 \meth{cW}{Exact $W_2$}           & 23.42 & 39.75 & 31.59 \\
 \meth{cLA}{Least action (ours)}  & \textbf{4.45} & \textbf{15.77} & \textbf{10.11} \\
 \bottomrule
@@ -211,7 +211,7 @@ Method & \textcolor{cII}{II} & \textcolor{cIa}{Ia} & all \\
 \begin{alertblock}{Takeaways}
 \large
 \begin{itemize}\setlength{\itemsep}{0.6ex}
-  \item \textbf{Least action is best on both types}: 10.1\% vs.\ 13.6\% for OT (Ia 15.8 vs.\ 22.5, II 4.5 vs.\ 4.8), and the lowest median error in every gap bin (tied with OT for SN II gaps under 10 d).
+  \item \textbf{Least action is best on both types}: 10.1\% vs.\ 13.6\% for ``OT'' (Ia 15.8 vs.\ 22.5, II 4.5 vs.\ 4.8), and the lowest median error in every gap bin (tied with ``OT'' for SN II gaps under 10 d).
   \item \textbf{Brightness is the hard part.} Two neighbours cannot see the SN Ia peak; the learned potential supplies it, while the path still hits both training spectra exactly.
   \item \textbf{Most of the gain is the template}: using $q_t$ alone gives 10.25\%; least action improves on it slightly (10.11\%) and on SN II most.
   \item \textbf{Converged balanced OT is the worst method} (31.6\%): matching cumulative flux moves lines that do not move.

@@ -7,7 +7,7 @@ WLF_RUN  trajectory-benchmark run with the baselines (default /scratch/ql2221/Cl
 LAM_RUN  least-action run, same tests (default /scratch/ql2221/Claude/OT_project/lam/run1)
 
 Setting: brightness of the hidden epoch is NOT given (baselines get the linearly interpolated total; least action
-predicts it). Methods shown: linear, OT (= the 2024 paper's interpolant), exact W2, least action (ours,
+predicts it). Methods shown: linear, "OT" (= the 2024 paper's interpolant, in quotes since it barely transports), exact W2, least action (ours,
 lam_anchored_c0.3: WFR kinetic + KL potential towards the anchored dev-model template, c chosen on dev).
 
 Each figure is one function; edit or rerun any of them independently. Colours are fixed per method
@@ -39,7 +39,7 @@ from solver import grid, least_action  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "figures"
 INK, MUTED, GRID = "#191919", "#666666", "#d9d9d9"
-METHOD_COLORS = {"truth": INK, "linear": "#8a8a8a", "OT": "#257de0", "exact W2": "#f47230",
+METHOD_COLORS = {"truth": INK, "linear": "#8a8a8a", '"OT"': "#257de0", "exact W2": "#f47230",
                  "least action": "#6a4ce2"}
 LAM_METHOD, LAM_C = "lam_anchored_c0.3", 0.3   # selected on the dev models (lam/run1/selection.csv)
 TYPE_COLORS = {"Ia": "#257de0", "II": "#f47230"}
@@ -180,13 +180,13 @@ def fig_real(reader):
     shapes = {
         "linear": interpolate(ra, rb, alpha, method="linear")[0][0],
         "exact W2": interpolate(ra, rb, alpha, solver="exact", edges=edges)[0][0],
-        "OT": interpolate(ra, rb, alpha, M=cost_matrix(wave), solver="paper", backend="numpy")[0][0],
+        '"OT"': interpolate(ra, rb, alpha, M=cost_matrix(wave), solver="paper", backend="numpy")[0][0],
     }
     preds = {k: v * F_lin for k, v in shapes.items()}
     lam, truth = least_action_triplet(*TRIPLET)
     assert np.allclose(truth, t), "least-action triplet does not match TRIPLET"
     preds["least action"] = lam
-    methods = ["linear", "OT", "exact W2", "least action"]
+    methods = ["linear", '"OT"', "exact W2", "least action"]
     si = (wave >= 6000) & (wave <= 6400)
     for k in methods:
         print(f"  triplet {k:13s} eps {100 * eps(t, preds[k]):5.1f}%  Si II 6000-6400 "
@@ -209,7 +209,7 @@ def fig_real(reader):
 
 def fig_gap(run, lam_run):
     """Median error vs gap for the trajectory benchmark (brightness hidden, all 22 models)."""
-    names = {"linear": "linear", "paper_ot": "OT", "exact_w2": "exact W2", LAM_METHOD: "least action"}
+    names = {"linear": "linear", "paper_ot": '"OT"', "exact_w2": "exact W2", LAM_METHOD: "least action"}
     df = pd.concat([pd.read_csv(f) for f in sorted(run.glob("*_d*.csv")) if not f.name.startswith("table")]
                    + [pd.read_csv(f) for f in sorted(lam_run.glob("*.csv"))
                       if not f.name.startswith(("table", "selection"))], ignore_index=True)
