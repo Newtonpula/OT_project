@@ -1,7 +1,8 @@
 % Poster for L2MD (Fall 2026). 48 x 36 in landscape, three columns.
 % Build:  tectonic poster.tex     (or upload the Poster/ folder to Overleaf, compiler pdfLaTeX)
 % Figures: python Poster/make_figures.py H5   (writes Poster/figures/*.pdf)
-% Numbers: trajectory benchmark, /scratch/ql2221/Claude/OT_project/wlf/run1/table_heldout.csv
+% Numbers (brightness hidden): /scratch/ql2221/Claude/OT_project/lam/run1/table_heldout.csv
+%   (baselines from wlf/run1; least action = lam_anchored_c0.3, c chosen on the dev models)
 \documentclass[final]{beamer}
 \usepackage[size=custom,width=121.92,height=91.44,scale=1.25]{beamerposter} % 48 x 36 in
 \usepackage{amsmath,amssymb,mathtools,booktabs,graphicx}
@@ -19,8 +20,8 @@
 \definecolor{cII}{HTML}{F47230}
 \definecolor{cLin}{HTML}{8A8A8A}      % linear
 \definecolor{cW}{HTML}{F47230}        % exact W2
-\definecolor{cOT}{HTML}{257DE0}       % 2024_OT
-\definecolor{cWLF}{HTML}{6A4CE2}
+\definecolor{cOT}{HTML}{257DE0}       % OT (Ramirez et al. 2024)
+\definecolor{cLA}{HTML}{6A4CE2}       % least action (ours)
 
 % ---------- minimal theme ----------
 \setbeamertemplate{navigation symbols}{}
@@ -29,7 +30,7 @@
 \setbeamerfont{block title}{size=\Large,series=\bfseries}
 \setbeamercolor{block title}{fg=white,bg=accent}
 \setbeamercolor{block body}{fg=ink,bg=white}
-\setbeamercolor{block title alerted}{fg=white,bg=cWLF}
+\setbeamercolor{block title alerted}{fg=white,bg=cLA}
 \setbeamercolor{block body alerted}{fg=ink,bg=soft}
 \setbeamertemplate{block begin}{%
   \vskip0.6ex
@@ -56,7 +57,7 @@
 % ================= TITLE BAR =================
 \begin{beamercolorbox}[wd=\paperwidth,center]{block title}
   \vskip2.5ex
-  {\fontsize{64}{76}\selectfont\bfseries Interpolating Supernova Spectra in Time with Unbalanced Lagrangian Flows}\\[1.8ex]
+  {\fontsize{64}{76}\selectfont\bfseries Interpolating Supernova Spectra in Time by Least Action}\\[1.8ex]
   {\LARGE Yixiao \quad Sara \quad Qi \qquad $\cdot$ \qquad Learning to Match Distributions, NYU, Fall 2026 \qquad $\cdot$ \qquad \texttt{github.com/QiLiu6/OT\_project}}
   \vskip2.5ex
 \end{beamercolorbox}
@@ -82,7 +83,7 @@ CMFGEN spectral time series of Dessart et al.\ (2013, 2014), as in Ramirez et al
 \toprule
  & \textcolor{cIa}{\textbf{SN Ia}}: 16 models & \textcolor{cII}{\textbf{SN II}}: 6 models \\
 \midrule
-\multicolumn{3}{@{}l}{\emph{full simulation} (used for training)}\\
+\multicolumn{3}{@{}l}{\emph{full simulation} (training spectra; template)}\\
 \quad phases$^*$ & $-22$ to $29$--$87$ d & $-145$ to $199$--$274$ d\\
 \quad spectra per model / total & 42--50 / 738 & 43--48 / 271\\
 \multicolumn{3}{@{}l}{\emph{test window} (Ramirez et al.\ Fig.~3)}\\
@@ -104,7 +105,7 @@ Each model gives spectra $f_{t_i}\in\mathbb R_+^J$, $i=0,\dots,N$, with brightne
 \setlength{\tabcolsep}{7pt}\renewcommand{\arraystretch}{1.15}
 \begin{tabular}{@{}cc|cc|cc|cc@{}}
 \toprule
- & & \multicolumn{2}{c|}{train spectra per fit} & \multicolumn{2}{c|}{\textbf{held-out tests}} & \multicolumn{2}{c}{dev tests} \\
+ & & \multicolumn{2}{c|}{train spectra per model} & \multicolumn{2}{c|}{\textbf{held-out tests}} & \multicolumn{2}{c}{dev tests} \\
 $\Delta$ & gap & \textcolor{cIa}{Ia} & \textcolor{cII}{II} & \textcolor{cIa}{Ia} & \textcolor{cII}{II} & \textcolor{cIa}{Ia} & \textcolor{cII}{II} \\
 \midrule
 5 d  & 5--10 d  & 8--16 & 29--32 & 30 & 30 & 90 & 67 \\
@@ -116,76 +117,67 @@ $\Delta$ & gap & \textcolor{cIa}{Ia} & \textcolor{cII}{II} & \textcolor{cIa}{Ia}
 \bottomrule
 \end{tabular}
 \end{center}
-\textbf{No learning across supernovae}: each method sees only the training spectra of the supernova it predicts; the dev models only choose $\beta$. A test = (model, $\Delta$, offset, hidden epoch); offsets overlap, so the 169 held-out tests cover 73 distinct hidden spectra (33 Ia, 40 II).
+\textbf{What each method sees.} The baselines see only the two training spectra around $t$. Ours also uses a \emph{template} built from the 16 development models (never the 6 held-out ones), which also choose its one weight $c$. A test = (model, $\Delta$, offset, hidden epoch); offsets overlap, so the 169 held-out tests cover 73 distinct hidden spectra (33 Ia, 40 II).
 \end{block}
 
 \end{column}
 \begin{column}{0.015\paperwidth}\end{column}
 
-% ================= COLUMN 2: BASELINES + WLF =================
+% ================= COLUMN 2: BASELINES + LEAST ACTION =================
 \begin{column}{0.3133\paperwidth}
 
 \begin{block}{4. Baselines: interpolate between two spectra}
-Each baseline sees only the two training spectra around $t$.
+Each baseline sees only the two training spectra around $t$; brightness is interpolated linearly, $\hat F_t=(1-\alpha)F_{t_i}+\alpha F_{t_{i+1}}$.
 \begin{itemize}
   \item \meth{cLin}{Linear}: $\hat f_t=(1-\alpha)f_{t_i}+\alpha f_{t_{i+1}}$.
-  \item \meth{cOT}{2024\_OT} (Ramirez et al.\ 2024): normalize $\rho=f/F$, entropic $W_2$ barycenter with 10 Sinkhorn iterations (reg $5\times10^{-7}$), rescale by $F$. Stopped this early it barely moves mass ($\sim$10\,\AA): it is $\approx$ the pixel-wise geometric mean $\rho_{t_i}^{1-\alpha}\rho_{t_{i+1}}^{\alpha}$.
+  \item \meth{cOT}{OT} (Ramirez et al.\ 2024): normalize $\rho=f/F$, entropic $W_2$ barycenter with 10 Sinkhorn iterations (reg $5\times10^{-7}$), rescale by $F$. Stopped this early it barely moves mass ($\sim$10\,\AA): it is $\approx$ the pixel-wise geometric mean $\rho_{t_i}^{1-\alpha}\rho_{t_{i+1}}^{\alpha}$.
   \item \meth{cW}{Exact $W_2$}: the same barycenter run \emph{to convergence}. In 1-D it averages quantile functions,
   $Q_{\rho_t}=(1-\alpha)Q_{\rho_{t_i}}+\alpha\,Q_{\rho_{t_{i+1}}}$,
   so it pairs wavelengths with the \emph{same cumulative flux}. When the continuum reddens, this drags lines by 100--200\,\AA{} and splits them (example in \S5).
 \end{itemize}
 \end{block}
 
-\begin{alertblock}{5. Our method: an unbalanced Lagrangian flow}
-Two neighbours throw away the rest of the series. A \textbf{Wasserstein Lagrangian flow} (WLF, Neklyudov et al.\ 2024) fits \textbf{one continuous path of measures through all training spectra} of a supernova, by least action. We use an \emph{unbalanced} action, so flux can both \textbf{move} in wavelength and \textbf{grow or fade} in place, and brightness is predicted, not imposed.
+\begin{alertblock}{5. Our method: least action with a learned potential}
+Two neighbouring spectra cannot see what happens between them: an SN Ia gap often straddles \textbf{maximum light}, so the brightness is badly underestimated. We take the hidden spectrum from the \textbf{path of least action} between the two training spectra, where the action rewards following what \emph{similar supernovae} do at that phase.
 
 \vskip1ex
 \begin{center}
-\begin{tikzpicture}[x=0.93cm,y=1cm,font=\large]
-  % time axis
+\begin{tikzpicture}[x=0.93cm,y=0.8cm,font=\large]
   \draw[->,muted,thick] (0,0) -- (31,0) node[right,ink] {$t$};
-  \foreach \x/\lab/\a/\b/\c/\d in {2/t_{i-1}/0.20/0.45/0.30/0.25, 10/t_{i}/0.35/0.40/0.50/0.20, 22/t_{i+1}/0.45/0.25/0.40/0.30, 29/t_{i+2}/0.30/0.15/0.28/0.40} {
-    \draw[ink,thick] (\x,-0.3) -- (\x,0.3);
-    \node[below,ink] at (\x,-0.4) {$\lab$};
-  }
-  % particle paths (move slightly in wavelength)
-  \foreach \ya/\yb/\yc/\yd in {1.6/1.6/1.75/1.9, 3.4/3.5/3.6/3.6, 5.2/5.2/5.35/5.5, 7.0/7.0/7.1/7.3} {
-    \draw[cWLF!70,line width=4pt] plot[smooth] coordinates {(2,\ya) (10,\yb) (22,\yc) (29,\yd)};
-  }
-  % particles: weight = flux, grows and fades
-  \foreach \x/\ya/\yb/\yc/\yd/\a/\b/\c/\d in {2/1.6/3.4/5.2/7.0/0.20/0.45/0.30/0.25, 10/1.6/3.5/5.2/7.0/0.35/0.40/0.50/0.20, 22/1.75/3.6/5.35/7.1/0.45/0.25/0.40/0.30, 29/1.9/3.6/5.5/7.3/0.30/0.15/0.28/0.40} {
-    \fill[ink] (\x,\ya) circle (\a); \fill[ink] (\x,\yb) circle (\b); \fill[ink] (\x,\yc) circle (\c); \fill[ink] (\x,\yd) circle (\d);
-  }
-  % hidden epoch
-  \draw[muted,dashed,thick] (16,-0.3) -- (16,7.9);
-  \node[below,muted] at (16,-0.4) {$t$ (hidden)};
-  \node[muted,font=\bfseries\Huge] at (16,9.0) {?};
-  \draw[->,cWLF,line width=3pt] (10.5,8.7) -- node[above] {forward} (15.3,8.7);
-  \draw[->,cWLF,line width=3pt] (21.5,8.7) -- node[above] {backward} (16.7,8.7);
-  \node[cWLF,fill=soft] at (5.0,8.7) {$\dot x=v,\ \dot w=g\,w$};
-  \node[left,ink] at (1.5,4.3) {\shortstack{bins\\(particles)}};
+  \draw[->,muted,thick] (0,0) -- (0,9.2) node[above,ink] {brightness $F$};
+  % template (dashed) and least-action path (solid)
+  \draw[muted,dashed,line width=2pt] plot[smooth] coordinates {(3,2.2) (8,5.2) (13,7.2) (18,6.8) (23,5.1) (28,3.7)};
+  \node[muted,right] at (18.6,7.7) {template $q_t$ (other supernovae)};
+  \draw[muted,dotted,line width=2.5pt] (3,2.6) -- (28,3.6);
+  \node[muted,below] at (21.5,3.05) {no potential};
+  \draw[cLA,line width=4pt] plot[smooth] coordinates {(3,2.6) (8,5.3) (13,7.0) (18,6.4) (23,4.9) (28,3.6)};
+  \fill[ink] (3,2.6) circle (0.35); \node[below,ink] at (3,-0.4) {$t_i$}; \draw[ink,thick] (3,-0.3) -- (3,0.3);
+  \fill[ink] (28,3.6) circle (0.35); \node[below,ink] at (28,-0.4) {$t_{i+1}$}; \draw[ink,thick] (28,-0.3) -- (28,0.3);
+  \draw[muted,dashed,thick] (13,-0.3) -- (13,8.6);
+  \node[below,muted] at (13,-0.4) {$t$ (hidden)};
+  \node[cLA,fill=soft] at (8.8,8.6) {least action};
 \end{tikzpicture}
 \end{center}
 \vskip0.5ex
 
-\textbf{Particles.} Each spectrum is a set of particles at the bin centres $x_j=\lambda_j$ with weights $w_j=f^j$ (raw flux, not normalized). A velocity field $v$ and a growth-rate field $g$ move and rescale them:
-\[
-\dot x = v(t,x),\qquad \dot w = g(t,x)\,w .
-\]
-\textbf{Action.} Moving costs $v^2$; growing costs $g^2$; the length $\ell=30$\,\AA{} sets the exchange rate:
-\[
-\mathcal A(v,g)=\int\!\!\int \Big(\tfrac12 v^2+\tfrac{\ell^2}{2}\,g^2\Big)\,w\;dx\,dt .
-\]
-\textbf{Fit.} $v,g$ live on the wavelength grid with 4 time knots per training interval (linear in $t$). We shoot every training spectrum to the next one, forward and backward, and minimize
-\[
-\underbrace{\operatorname{mean}\bigl|\log\hat f-\log f\bigr|}_{\text{hit the training spectra}}\;+\;\beta\,\mathcal A(v,g)
-\]
-with Adam (400 iterations). Start: $v=0$ and $g=\partial_t$ of a monotone (PCHIP) spline of $\log f$ through the training epochs; training may then trade growth for transport where that is cheaper. $\beta\in\{10^{-4},10^{-3},10^{-2}\}$ is chosen on the 16 development models ($10^{-4}$).
+\textbf{Path.} A path of spectra $\rho_s$ from $f_{t_i}$ to $f_{t_{i+1}}$, on which flux can \textbf{move} in wavelength (velocity $v$) and \textbf{grow or fade} in place (rate $g$):
+$\ \partial_s\rho+\partial_\lambda(\rho\,v)=g\,\rho$.
 
-\textbf{Predict.} Shoot to $t$ from both sides and blend: $\hat f_t=\hat f_{\rm fwd}^{\,1-\alpha}\,\hat f_{\rm bwd}^{\,\alpha}$.
+\textbf{Action.} Move + grow cost (length $\ell=30$\,\AA) plus a \textbf{potential} pulling $\rho_s$ towards a reference $q_s$:
+\[
+\mathcal A[\rho]=\int_{t_i}^{t_{i+1}}\!\Big[\int\!\Big(\tfrac12 v^2+\tfrac{\ell^2}{2}g^2\Big)\rho\,d\lambda\;+\;c\,\mathrm{KL}(\rho_s\,\|\,q_s)\Big]ds,
+\]
+with the unnormalized $\mathrm{KL}(\rho\|q)=\sum_j\rho_j\log\frac{\rho_j}{q_j}-\rho_j+q_j$.
+
+\textbf{Learned reference.} $L(s)$ = mean $\log$ spectrum of the development models of the same type at phase $s$. We carry its change over time onto this supernova's own spectra:
+\[
+\log q_s=L(s)+(1-\sigma)\big[\log f_{t_i}-L(t_i)\big]+\sigma\big[\log f_{t_{i+1}}-L(t_{i+1})\big],\quad \sigma=\tfrac{s-t_i}{t_{i+1}-t_i}.
+\]
+
+\textbf{Solve.} The action is convex, so the path is a \textbf{unique minimum}. Newton on a finite-volume grid (8 time steps, one node at $t$). $c=0$: plain move+grow path; $c\to\infty$: the template. $c=0.3$, chosen on the development models. \textbf{Predict} $\hat f_t=\rho_t$: shape \emph{and} brightness.
 
 \vskip1ex
-\textbf{Example: a real SN Ia spectrum.} DDC15 (a dev model) thinned to $\Delta=15$ d; hidden epoch $+4.2$ d between training spectra at $-3.7$ and $+12.4$ d. Error $\epsilon$ with the exact total: \meth{cLin}{linear} 21.7\%, \meth{cOT}{2024\_OT} 19.2\%, \meth{cW}{exact $W_2$} 52.6\% (it splits Si\,\textsc{ii}), \meth{cWLF}{WLF} 16.7\%.
+\textbf{Example: a real SN Ia spectrum.} DDC15 (a dev model; template from the other 11 dev Ia) thinned to $\Delta=15$ d; hidden epoch $+4.2$ d between training spectra at $-3.7$ and $+12.4$ d, brightness not given. Error $\epsilon$: \meth{cLin}{linear} 19.1\%, \meth{cOT}{OT} 14.9\%, \meth{cW}{exact $W_2$} 48.9\% (it splits Si\,\textsc{ii}), \meth{cLA}{least action} 9.0\% (brightness within 0.2\%; the baselines' are 5--9\% low).
 \begin{center}\includegraphics[width=0.97\linewidth]{figures/real_triplet.pdf}\end{center}
 \end{alertblock}
 
@@ -196,44 +188,41 @@ with Adam (400 iterations). Start: $v=0$ and $g=\partial_t$ of a monotone (PCHIP
 \begin{column}{0.3133\paperwidth}
 
 \begin{block}{6. Results}
-Error (Ramirez et al., Eq.~4) $\epsilon=\frac1J\sum_{j}|\hat f^j_t-f^j_t|/f^j_t$. Mean $\epsilon$ (\%) on the 6 held-out models (DDC10, DDC25, PDDEL1, PDDEL11; m15mlt3, m15z2m3; 169 tests), 3000--10000\,\AA, Ia and II weighted equally.
+Error (Ramirez et al., Eq.~4) $\epsilon=\frac1J\sum_{j}|\hat f^j_t-f^j_t|/f^j_t$. Mean $\epsilon$ (\%) on the 6 held-out models (DDC10, DDC25, PDDEL1, PDDEL11; m15mlt3, m15z2m3; 169 tests), 3000--10000\,\AA, Ia and II weighted equally. \textbf{Brightness of the hidden epoch not given.}
 \begin{center}
-\setlength{\tabcolsep}{9pt}\renewcommand{\arraystretch}{1.35}\large
-\begin{tabular}{@{}lcccccc@{}}
+\setlength{\tabcolsep}{16pt}\renewcommand{\arraystretch}{1.35}\large
+\begin{tabular}{@{}lccc@{}}
 \toprule
- & \multicolumn{3}{c}{brightness hidden} & \multicolumn{3}{c}{brightness given} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}
-Method & II & Ia & all & II & Ia & all \\
+Method & \textcolor{cII}{II} & \textcolor{cIa}{Ia} & all \\
 \midrule
-\meth{cLin}{Linear}       & 5.30 & 22.93 & 14.12 & 3.67 & 20.30 & 11.99 \\
-\meth{cOT}{2024\_OT}      & 4.78 & \textbf{22.47} & \textbf{13.63} & 3.00 & 21.24 & 12.12 \\
-\meth{cW}{Exact $W_2$}    & 23.42 & 39.75 & 31.59 & 23.61 & 38.68 & 31.15 \\
-\meth{cWLF}{WLF (ours)}   & \textbf{4.12} & 26.25 & 15.18 & \textbf{2.29} & \textbf{18.48} & \textbf{10.38} \\
+\meth{cLin}{Linear}              & 5.30 & 22.93 & 14.12 \\
+\meth{cOT}{OT}                   & 4.78 & 22.47 & 13.63 \\
+\meth{cW}{Exact $W_2$}           & 23.42 & 39.75 & 31.59 \\
+\meth{cLA}{Least action (ours)}  & \textbf{4.45} & \textbf{15.77} & \textbf{10.11} \\
 \bottomrule
 \end{tabular}
 \end{center}
-{\small ``Hidden'': the baselines get the linearly interpolated brightness; WLF predicts it. ``Given'': every prediction is rescaled to the true $F_t$.}
 
 \vskip1ex
-\textbf{Error against gap} between the two training spectra around $t$ (median, all 22 models):
-\begin{center}\includegraphics[width=0.97\linewidth]{figures/wlf_gap.pdf}\end{center}
+\textbf{Error against gap} between the two training spectra around $t$ (median, all 22 models; dev models use a template without themselves):
+\begin{center}\includegraphics[width=0.97\linewidth]{figures/gap.pdf}\end{center}
 \end{block}
 
 \begin{alertblock}{Takeaways}
 \large
 \begin{itemize}\setlength{\itemsep}{0.6ex}
-  \item \textbf{The whole trajectory helps.} WLF is best on SN II (4.1\% vs.\ 4.8\%) and has the lowest median error in every SN II gap bin, and for SN Ia gaps $\le$20 d.
-  \item \textbf{Except over long SN Ia gaps.} At 30--45 d the Ia spectrum changes too much and the fitted path overshoots (median 90\% vs.\ 56\% linear); this one bin costs WLF the Ia mean.
-  \item \textbf{The gain is not transport.} The learned velocity is tiny ($|v|\approx0.04$\,\AA/d) and WLF stays close to its log-spline start: what helps is smooth growth and fading of each bin.
+  \item \textbf{Least action is best on both types}: 10.1\% vs.\ 13.6\% for OT (Ia 15.8 vs.\ 22.5, II 4.5 vs.\ 4.8), and the lowest median error in every gap bin (tied with OT for SN II gaps under 10 d).
+  \item \textbf{Brightness is the hard part.} Two neighbours cannot see the SN Ia peak; the learned potential supplies it, while the path still hits both training spectra exactly.
+  \item \textbf{Most of the gain is the template}: using $q_t$ alone gives 10.25\%; least action improves on it slightly (10.11\%) and on SN II most.
   \item \textbf{Converged balanced OT is the worst method} (31.6\%): matching cumulative flux moves lines that do not move.
 \end{itemize}
 \end{alertblock}
 
 \begin{block}{Limitations and next steps}
-One split, no error bars. Noiseless simulations only; next, the 141 observed supernovae. Constrain long gaps (e.g.\ penalize curvature of the path), and let $\ell$ vary with wavelength.
+One split, no error bars. Noiseless simulations only; the template needs similar supernovae with known phases. Next: the 141 observed supernovae, a weight $c$ that depends on phase, and using photometry (measured far more often than spectra) when it is available.
 \end{block}
 
-{\footnotesize \textbf{References.} Ramirez et al., A\&A 2024 (arXiv:2409.10701) \quad Dessart et al., MNRAS 2013, 2014 \quad Neklyudov et al., ICML 2024 (arXiv:2310.10649)}
+{\footnotesize \textbf{References.} Ramirez et al., A\&A 2024 (arXiv:2409.10701) \quad Dessart et al., MNRAS 2013, 2014}
 
 \end{column}
 \begin{column}{0.015\paperwidth}\end{column}

@@ -340,6 +340,74 @@ A test epoch is predicted from both sides and the two shots are combined geometr
 
 \paragraph{Caveats.} One run (Slurm array jobs 25135277/25135301, CPU, outputs in \texttt{/scratch/ql2221/Claude/OT\_project/wlf/run1}). The selected $\beta$ is at the edge of the grid, but smaller $\beta$ only moves the flow closer to the spline. No error bars across splits.
 
+\section{Least action with a learned potential}
+\label{sec:lam}
+
+From here on we evaluate only the setting in which the brightness of the hidden epoch is \emph{not} given: the shape baselines get the linearly interpolated total $(1-\alpha)F_{t_a}+\alpha F_{t_b}$, and our method predicts the flux directly. We also rename the 2024\_OT interpolant of Ramirez et al.\ to OT. The test set, metric and weighting are those of \cref{sec:wlf} (169 tests from the six held-out models, Eq.~4 over 3000--10000~\AA{}, averaged within a model, within a type, then the two types equally).
+
+\subsection{Why the two endpoints are not enough}
+With brightness hidden, most of the error is brightness. On the held-out SN~Ia tests the linearly interpolated total is off by 21\% on average, and by 62\% for gaps of 30--45~d: such gaps straddle maximum light, and two spectra on either side of the peak cannot see it. For SN~II the same number is only about 3\%. SN~Ia light curves are regular, though, so the development models know what happens between the two epochs. The question is how to bring that knowledge in while keeping a path that is derived from a least-action principle and that passes exactly through the two given spectra.
+
+\subsection{Method}
+We look for a path of spectra $\rho_s$, $s\in[t_a,t_b]$, with $\rho_{t_a}=f_{t_a}$ and $\rho_{t_b}=f_{t_b}$, on which flux can move in wavelength with velocity $v$ and grow or fade in place with rate $g$,
+\[
+\partial_s\rho+\partial_\lambda(\rho\,v)=g\,\rho,
+\]
+and take the one that minimizes
+\[
+\mathcal A[\rho]=\int_{t_a}^{t_b}\Big[\int\Big(\tfrac12v^2+\tfrac{\ell^2}{2}g^2\Big)\rho\,d\lambda\;+\;c\,\mathrm{KL}(\rho_s\,\|\,q_s)\Big]ds,
+\]
+\[
+\mathrm{KL}(\rho\,\|\,q)=\sum_j\rho_j\log\frac{\rho_j}{q_j}-\rho_j+q_j .
+\]
+The first term is the WFR kinetic energy of the previous sections (length $\ell=30$~\AA{}). The second is a potential that pulls the path towards a reference path $q_s$. It is non-negative and convex in $\rho$, so, with the kinetic term (convex in the usual momentum variables), the problem has a unique minimizer: the prediction is a true minimum of the action, not a saddle point. For $c=0$ it is the WFR geodesic; for $c\to\infty$ the path is $q$.
+
+\paragraph{Reference.} Let $L(s)$ be the mean $\log$ spectrum, at phase $s$, of the development models of the same type as the supernova (each model linearly interpolated in phase over its full simulation; the geometric-mean spectrum). The reference carries the template's change over time onto the supernova's own spectra:
+\[
+\log q_s=L(s)+(1-\sigma)\big[\log f_{t_a}-L(t_a)\big]+\sigma\big[\log f_{t_b}-L(t_b)\big],\qquad \sigma=\frac{s-t_a}{t_b-t_a},
+\]
+so $q$ equals the given spectra at both ends (``anchored''). For a development model the template excludes the model itself (leave one out); held-out models never enter any template. We also tried a ``scaled'' reference, the template moved by one constant log offset fitted to the two endpoints; it was much worse (held-out 16.03\%), because the models differ in shape as well as in brightness.
+
+\paragraph{Solver.} We discretize as for the WFR geodesic (\texttt{wfr/geodesic.py}: finite volumes in wavelength, staggered time grid, reaction eliminated, sparse Newton with a log barrier), with 8 time steps and one node exactly at the hidden epoch, and add the potential (gradient and diagonal Hessian $c/\rho_j$) at the interior nodes; the prediction is the node at the hidden epoch. Code: \texttt{lam/solver.py}. Checks (\texttt{lam/check\_solver.py}): with $c=0$ it reproduces the WFR geodesic to $2\times10^{-7}$ and the node-at-$\alpha$ geodesic to $10^{-14}$; the KL to $q$ at the optimum decreases monotonically in $c$. A solve takes about 0.2--0.3~s and 4--5 Newton iterations on one CPU core.
+
+\paragraph{Selection.} The only free parameter, $c\in\{0.003,0.01,0.03,0.1,0.3,1,10\}$, is chosen on the 16 development models by the type-balanced error: $c=0.3$ (dev 10.48\%; the curve is flat from $c=0.03$ to $10$). A variant with a separate weight on the total flux (an extra KL term between $\sum_j\rho_j$ and $\sum_j q_j$) selected the smallest brightness weight and changed nothing (held-out 10.10\%).
+
+\subsection{Results}
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Held-out models (169 tests), brightness of the hidden epoch not given. Mean $\epsilon$ (Eq.~4, 3000--10000~\AA{}, type-balanced). Runs: \texttt{/scratch/ql2221/Claude/OT\_project/lam/run1} (least action) and \texttt{wlf/run1} (baselines), same split (seed 42) and tests.}
+    \label{tab:lam}
+    \begin{tabular}{lccc}
+        \hline
+        Method & II & Ia & all \\
+        \hline
+        Linear & 5.30\% & 22.93\% & 14.12\% \\
+        OT (Ramirez et al.\ 2024) & 4.78\% & 22.47\% & 13.63\% \\
+        Exact $W_2$ & 23.42\% & 39.75\% & 31.59\% \\
+        \hline
+        WFR geodesic ($c=0$) & 5.45\% & 24.16\% & 14.81\% \\
+        Template alone ($c=\infty$, $\hat f_t=q_t$) & 4.71\% & 15.78\% & 10.25\% \\
+        \textbf{Least action, $c=0.3$} & \textbf{4.45\%} & \textbf{15.77\%} & \textbf{10.11\%} \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{../Poster/figures/gap.pdf}
+    \caption{Median $\epsilon$ (brightness not given) against the gap between the two training spectra bracketing the test epoch, all 22 models (development models use a template without themselves).}
+    \label{fig:lam-gap}
+\end{figure}
+
+\paragraph{Least action wins on both types.} 10.11\% against 13.63\% for OT and 14.12\% for linear on the held-out models; SN~Ia 15.77\% against 22.47\%, SN~II 4.45\% against 4.78\%. It also has the lowest median error in every gap bin of \cref{fig:lam-gap} (tied with OT for SN~II gaps under 10~d), and the margin grows with the gap (SN~Ia, 10--20~d: 5.7\% against 13.0\% for OT).
+
+\paragraph{The gain is mostly the template.} The reference alone gets 10.25\%. Least action improves on it by 0.14 points overall, almost all on SN~II (4.45\% against 4.71\%), where the template is less reliable and the path stays closer to the WFR geodesic. So the physics of the path matters less than the information the potential brings in, and the method should be read as a principled way to fuse a learned prior with the two observed spectra, which it matches exactly.
+
+\paragraph{Example.} On the DDC15 triplet of the poster (dev model, $\Delta=15$~d, hidden $+4.2$~d between $-3.7$ and $+12.4$~d), $\epsilon$ is 9.0\% for least action against 14.9\% (OT), 19.1\% (linear) and 48.9\% (exact $W_2$). Its total flux is within 0.2\% of the truth, while the linearly interpolated total is 5\% low.
+
+\paragraph{Caveats.} One split and no error bars. The template needs other supernovae of the same type with known phases, which holds for these simulations but has to be checked on observed supernovae. $c$ is one global number; it could depend on type and phase.
+
 \clearpage
 \appendix
 

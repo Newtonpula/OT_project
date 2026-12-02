@@ -1,9 +1,14 @@
 """Figures for the poster (vector PDFs in Poster/figures/).
 
-    /scratch/ql2221/envs/ot_wlf/bin/python Poster/make_figures.py H5 [WLF_RUN]
+    /scratch/ql2221/envs/ot_wlf/bin/python Poster/make_figures.py H5 [WLF_RUN] [LAM_RUN]
 
 H5       data/processed/model_spectra_ot.h5 (see data/data_description.md)
-WLF_RUN  trajectory-benchmark run directory (default /scratch/ql2221/Claude/OT_project/wlf/run1)
+WLF_RUN  trajectory-benchmark run with the baselines (default /scratch/ql2221/Claude/OT_project/wlf/run1)
+LAM_RUN  least-action run, same tests (default /scratch/ql2221/Claude/OT_project/lam/run1)
+
+Setting: brightness of the hidden epoch is NOT given (baselines get the linearly interpolated total; least action
+predicts it). Methods shown: linear, OT (= the 2024 paper's interpolant), exact W2, least action (ours,
+lam_anchored_c0.3: WFR kinetic + KL potential towards the anchored dev-model template, c chosen on dev).
 
 Each figure is one function; edit or rerun any of them independently. Colours are fixed per method
 (METHOD_COLORS) so a method has the same colour in every panel.
@@ -22,18 +27,24 @@ import pandas as pd  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "wfr"))
 sys.path.insert(0, str(ROOT / "replicate_paper_results"))
+sys.path.insert(0, str(ROOT / "wlf"))
+sys.path.insert(0, str(ROOT / "lam"))
 from pilot import ModelDataset, predict  # noqa: E402
 from otrep.barycenter import cost_matrix  # noqa: E402
 from otrep.interpolate import interpolate  # noqa: E402
 import moving_line  # noqa: E402
+from common import HELDOUT, eps, load  # noqa: E402
+from reference import Template, reference  # noqa: E402
+from solver import grid, least_action  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "figures"
 INK, MUTED, GRID = "#191919", "#666666", "#d9d9d9"
-METHOD_COLORS = {"truth": INK, "linear": "#8a8a8a", "2024_OT": "#257de0", "exact W2": "#f47230",
-                 "WFR": "#00b894", "WLF": "#6a4ce2"}
+METHOD_COLORS = {"truth": INK, "linear": "#8a8a8a", "OT": "#257de0", "exact W2": "#f47230",
+                 "least action": "#6a4ce2"}
+LAM_METHOD, LAM_C = "lam_anchored_c0.3", 0.3   # selected on the dev models (lam/run1/selection.csv)
 TYPE_COLORS = {"Ia": "#257de0", "II": "#f47230"}
+DATASET_H5 = None
 TRIPLET = ("DDC15", -3.70, 4.19, 12.43)   # model, phases of left, hidden, right [d]
-WLF_TRIPLET = Path("/scratch/ql2221/Claude/OT_project/wlf/triplet_DDC15/DDC15_+4.19.npz")
 
 plt.rcParams.update({
     "font.size": 12, "axes.titlesize": 13, "axes.labelsize": 12, "legend.fontsize": 11,
@@ -145,33 +156,50 @@ def fig_toy():
     plt.close(fig)
 
 
+def least_action_triplet(model, ph_a, ph_t, ph_b, length=30.0, steps=8):
+    """Our prediction for one hidden epoch: least action with the anchored template of the other dev models."""
+    d = load(model)
+    t, f = d["t"], d["mass"]
+    a, i, b = (int(np.argmin(abs(t - p))) for p in (ph_a, ph_t, ph_b))
+    others = [load(m) for m in ModelDataset(Path(DATASET_H5)).names(sn_type=d["type"])
+              if m not in HELDOUT and m != model]
+    alpha = (t[i] - t[a]) / (t[b] - t[a])
+    times, k = grid(alpha, steps)
+    q = reference(Template(others), "anchored", t[a], t[b], f[a], f[b], times)
+    path, _ = least_action(f[a], f[b], times, float(d["wave"][1] - d["wave"][0]), length,
+                           gap=t[b] - t[a], q=q, c=LAM_C)
+    return path[k], f[i]
+
+
 def fig_real(reader):
-    """The same failure on a real SN Ia triplet: exact W2 shifts Si II; geometric-type methods don't."""
+    """A real SN Ia triplet, brightness hidden: exact W2 shifts Si II; least action gets shape and brightness."""
     wave, a, t, b, _, alpha = load_triplet(reader)
     edges = np.r_[wave - 2.5, wave[-1] + 2.5]
     ra, rb = a / a.sum(), b / b.sum()
-    F = t.sum()
+    F_lin = (1 - alpha) * a.sum() + alpha * b.sum()     # brightness hidden: linearly interpolated total
     shapes = {
         "linear": interpolate(ra, rb, alpha, method="linear")[0][0],
         "exact W2": interpolate(ra, rb, alpha, solver="exact", edges=edges)[0][0],
-        "2024_OT": interpolate(ra, rb, alpha, M=cost_matrix(wave), solver="paper", backend="numpy")[0][0],
+        "OT": interpolate(ra, rb, alpha, M=cost_matrix(wave), solver="paper", backend="numpy")[0][0],
     }
-    preds = {k: v * F for k, v in shapes.items()}
-    methods = ["linear", "2024_OT", "exact W2"]
-    if WLF_TRIPLET.exists():   # wlf/predict_triplet.py (Slurm 25249832): DDC15 thinned to delta = 15 d
-        z = np.load(WLF_TRIPLET)
-        assert np.allclose(z["truth"], t), "WLF triplet does not match TRIPLET"
-        preds["WLF"] = z["wlf"] * F / z["wlf"].sum()
-        methods.append("WLF")
+    preds = {k: v * F_lin for k, v in shapes.items()}
+    lam, truth = least_action_triplet(*TRIPLET)
+    assert np.allclose(truth, t), "least-action triplet does not match TRIPLET"
+    preds["least action"] = lam
+    methods = ["linear", "OT", "exact W2", "least action"]
+    si = (wave >= 6000) & (wave <= 6400)
+    for k in methods:
+        print(f"  triplet {k:13s} eps {100 * eps(t, preds[k]):5.1f}%  Si II 6000-6400 "
+              f"{100 * np.mean(abs(preds[k][si] - t[si]) / t[si]):5.1f}%  F/F_true {preds[k].sum() / t.sum():.3f}")
     fig, axes = plt.subplots(1, 2, figsize=(8.5, 3.6), constrained_layout=True,
                              gridspec_kw=dict(width_ratios=[1.6, 1]))
     for ax, xlim in zip(axes, ((3000, 10000), (5600, 6700))):
         ax.plot(wave, density(t), color=INK, lw=2.4, label="truth")
         for k in methods:
-            ax.plot(wave, density(preds[k]), color=METHOD_COLORS[k], lw=2.2 if k == "WLF" else 1.5,
+            ax.plot(wave, density(preds[k]), color=METHOD_COLORS[k], lw=2.2 if k == "least action" else 1.5,
                     ls="--" if k == "linear" else "-", label=k)
         ax.set(xlim=xlim, xlabel="wavelength (Å)")
-    axes[0].set(ylabel="flux density", title="hidden spectrum, exact total imposed")
+    axes[0].set(ylabel="flux density", title="hidden spectrum, brightness not given")
     axes[1].set(title="zoom: Si II 6355 Å")
     axes[1].axvline(6150, color=GRID, lw=1)
     axes[0].legend(ncol=1)
@@ -179,36 +207,42 @@ def fig_real(reader):
     plt.close(fig)
 
 
-def fig_wlf(run):
+def fig_gap(run, lam_run):
     """Median error vs gap for the trajectory benchmark (brightness hidden, all 22 models)."""
-    best = json.loads((run / "summary.json").read_text())["selected"]
-    names = {"linear": "linear", "paper_ot": "2024_OT", "exact_w2": "exact W2", best: "WLF"}
-    df = pd.concat([pd.read_csv(f) for f in sorted(run.glob("*_d*.csv")) if not f.name.startswith("table")],
-                   ignore_index=True)
+    names = {"linear": "linear", "paper_ot": "OT", "exact_w2": "exact W2", LAM_METHOD: "least action"}
+    df = pd.concat([pd.read_csv(f) for f in sorted(run.glob("*_d*.csv")) if not f.name.startswith("table")]
+                   + [pd.read_csv(f) for f in sorted(lam_run.glob("*.csv"))
+                      if not f.name.startswith(("table", "selection"))], ignore_index=True)
     df = df[df.method.isin(names)].replace({"method": names})
+    n = df.groupby("method").size()
+    assert n.nunique() == 1, n   # same tests for every method
     df["gap_bin"] = pd.cut(df.gap, [0, 10, 20, 30, 45])
     med = df.groupby(["type", "gap_bin", "method"], observed=True).hidden.median().unstack("method")
+    print(100 * med.round(4))
     fig, axes = plt.subplots(1, 2, figsize=(8.5, 5.0), constrained_layout=True)
     for ax, kind in zip(axes, ("II", "Ia")):
         m = med.loc[kind]
         x = [f"{iv.left}–{iv.right}" for iv in m.index]
         for meth in names.values():
             ax.plot(x, 100 * m[meth], marker="o", ms=7, color=METHOD_COLORS[meth],
-                    ls="--" if meth == "linear" else "-", lw=2.6 if meth == "WLF" else 1.6, label=meth)
+                    ls="--" if meth == "linear" else "-", lw=2.6 if meth == "least action" else 1.6, label=meth)
         ax.set(title=f"SN {kind}", xlabel="gap between training spectra (d)",
                ylabel=r"median error $\epsilon$ (%)", yscale="log")
     axes[0].legend()
-    fig.savefig(OUT / "wlf_gap.pdf")
+    fig.savefig(OUT / "gap.pdf")
     plt.close(fig)
 
 
 def main():
     OUT.mkdir(exist_ok=True)
+    global DATASET_H5
+    DATASET_H5 = sys.argv[1]
     reader = ModelDataset(Path(sys.argv[1]))
     run = Path(sys.argv[2] if len(sys.argv) > 2 else "/scratch/ql2221/Claude/OT_project/wlf/run1")
+    lam_run = Path(sys.argv[3] if len(sys.argv) > 3 else "/scratch/ql2221/Claude/OT_project/lam/run1")
     fig_supernova(reader)
     fig_real(reader)
-    fig_wlf(run)
+    fig_gap(run, lam_run)
 
 
 if __name__ == "__main__":
