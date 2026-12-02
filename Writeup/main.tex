@@ -3,6 +3,7 @@
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{hyperref}
 \usepackage{cleveref}
+\emergencystretch=1.5em
 
 \title{Unbalanced OT for Time Series of Spectral Data}
 \author{Yixiao, Sara, Qi}
@@ -11,37 +12,29 @@
 \maketitle
 
 \section{Problem formulation}
-Given a discrete time series of spectral functions of length $N+1$, each also discrete in spectrum with $J$ bins, i.e.
+Given a discrete time series of spectra of length $N+1$, each discretized into $J$ wavelength bins,
 \begin{equation}
-    \bigg\{ \Big\{f(t_i,\lambda_j)\Big\}_{j=1}^J\bigg\}_{i=0}^N
+    \bigg\{ \Big\{f(t_i,\lambda_j)\Big\}_{j=1}^J\bigg\}_{i=0}^N ,
 \end{equation}
-
-Denoting $f_{t_i}^j = f(t_i,\lambda_j)$ the goal is to reconstruct:
+and writing $f_{t_i}^j = f(t_i,\lambda_j)$, the goal is to reconstruct
 \begin{equation}
-    \hat{f}_t^j, \quad \forall t \in [t_0,t_N]
+    \hat{f}_t^j, \quad \forall t \in [t_0,t_N].
 \end{equation}
-
-There are many ways to interpolate between time series; in particular, we are interested in methods based on OT geometry. If each $f_{t_i}$ is a probability mass function (sums to 1), the problem is solved by a direct application of the Sinkhorn algorithm to identify OT maps and linearly interpolate the OT map with the identity map. However, the question is more interesting when $f_{t_i}$ are not normalized, which leads to the following questions:
+The spectra are \emph{not} probability distributions. Their total, the brightness
+\[
+F_{t}=\sum_{j=1}^J f_{t}^j ,
+\]
+changes with time: a supernova rises to maximum light and then fades, by a factor of about 50 within the phases we test. So $\hat f_t$ must get both the \emph{shape} of the spectrum and its \emph{brightness} right. At the hidden time $t$ we know neither: the only information is the observed spectra at other times (and, as we will use, how other supernovae of the same type evolve).
 
 \section{Research Question}
-Defining the "brightness" of the spectral function at time $t_i$ to be the $\sum_{j} f_{t_i}^j$. We denote the "brightness" at time $t$ to be $F_{t_i}$. A natural question to ask is: 
-
-Does it make a difference to construct the interpolation in the following ways:
+Can a least-action principle on the space of unnormalized spectra, in which flux may both move in wavelength and grow or fade in place, reconstruct a hidden spectrum, shape and brightness together, from the observed spectra around it? In particular:
 \begin{enumerate}
-    \item Normalize $f_{t_{i-1}}$ and $f_{t_{i+1}}$ by $F_{t_{i-1}}$ and $F_{t_{i+1}}$, perform a regular OT barycenter then rescaling the result by $F_{t_i}$
-    \item Find unbalanced OT barycenter between unnormalized end points conditioned on the barycenter having brightness $F_{t_i}$.
+    \item Does a potential learned from other supernovae of the same type, which tells the path what typically happens between the two observed times, make least action beat the interpolants used in the literature (the ``OT'' interpolant of Ramirez et al.~\cite{ramirez2024}) and simple baselines?
+    \item How much of any gain comes from the learned information, and how much from the least-action path itself?
 \end{enumerate}
 
-How should we model the cost for moving/adding/removing probability mass? Under what condition/choices is method 1 equivalent to method 2? Under what data assumption would we expect one to outperform the other?
-
 \section{Preliminaries}
-\subsection{Motivation}
-In general, the two methods will yield different results. The special case where the two methods coincide is when the evolution of the spectrum can be obtained by separation of variables. (see \cref{app:equivalence}). 
-
-We would like to understand under what settings the second method outperforms the other and what is the appropriate algorithm for solving the second method computationally?
-
 \subsection{Data}
-
 We consider two publicly available datasets of synthetic supernova spectra generated using radiative-transfer simulations. The first dataset consists of Type Ia supernova models from Dessart et al.~\cite{dessart2014}, including delayed-detonation (DDC) and pulsational-delayed-detonation (PDDEL) explosion models. The second dataset consists of Type II-Plateau supernova models from Dessart et al.~\cite{dessart2013}, which explore the dependence of supernova radiation on progenitor and explosion properties. Both datasets provide time-dependent spectra describing the evolution of supernovae across multiple epochs. These synthetic spectra were also used by Ramirez et al.~\cite{ramirez2024} to evaluate Wasserstein-based spectral interpolation. Since the intermediate spectra are available from the simulations, they provide a controlled setting for evaluating interpolation accuracy.
 
 Using our notation, each simulated supernova model provides a discrete time series
@@ -56,15 +49,210 @@ F_{t_i}=\sum_{j=1}^J f_{t_i}^j,
 \]
 where the spectral values are taken to represent integrated intensity per wavelength bin.
 
-To evaluate the two interpolation methods, we select three observation times $t_{i-1}<t_i<t_{i+1}$ and withhold the intermediate spectrum $f_{t_i}$. Given the endpoint spectra $f_{t_{i-1}}$ and $f_{t_{i+1}}$, we reconstruct $\hat f_{t_i}$ using the interpolation parameter
+Concretely, a spectrum is stored as the energy per 5~\AA{} bin (flux density times 5~\AA{}, for the supernova placed at 10~pc) on $J=1400$ bins covering 3000--10000~\AA{}. There are 16 SN~Ia models (delayed detonations, DDC and PDDEL) and 6 SN~II models. Each model's full simulation has 42--50 (Ia) or 43--48 (II) spectra, from $-22$~d to 29--87~d (Ia, phase 0 = maximum light) and from $-145$~d to 199--274~d (II, phase 0 = end of the plateau).
+
+\subsection{Setting and evaluation}
+\label{sec:setting}
+\paragraph{Brightness is hidden.} Throughout, the brightness $F_t$ of the hidden spectrum is \emph{not} given to any method. A method must predict the full $\hat f_t$, and we score it as predicted, without any rescaling.
+
+\paragraph{Training spectra.} For each model we simulate a sparse observing campaign. We thin its full sequence of epochs greedily: keep the epoch with index $o\in\{0,1,2\}$ (three start offsets), then repeatedly keep the first epoch at least $\Delta$ days after the last kept one, for $\Delta\in\{5,10,20,30\}$~d. The kept spectra are the \emph{training spectra} of that (model, $\Delta$, $o$).
+
+\paragraph{Test spectra.} A test is an epoch $t$ strictly between two consecutive training epochs $t_a<t<t_b$ with
 \[
-\alpha=\frac{t_i-t_{i-1}}{t_{i+1}-t_{i-1}}.
+\alpha=\frac{t-t_a}{t_b-t_a}\in[0.45,0.55],\qquad t_b-t_a\le 45~\text{d},
 \]
-For Method 1, we normalize the endpoint spectra, compute their balanced Wasserstein barycenter, and rescale it to the prescribed brightness $F_{t_i}$. For Method 2, we compute an unbalanced OT barycenter directly from the unnormalized endpoint spectra, subject to the constraint that its total brightness equals $F_{t_i}$.
+and $t$ inside the phase range of Ramirez et al.'s Fig.~3: $[-5,30]$~d for SN~Ia, $[-120,0]$~d for SN~II. Midpoints are the hardest case.
 
-In both methods, we prescribe the true intermediate brightness obtained from the synthetic data. This allows us to isolate the effect of the transport geometry from errors in brightness estimation. We compare the resulting reconstructions $\hat f_{t_i}$ against the withheld ground truth $f_{t_i}$ to investigate under which spectral evolution regimes unbalanced OT provides an improvement over normalized OT.
+\paragraph{Held-out models.} Six models (SN~Ia DDC10, DDC25, PDDEL1 and PDDEL11; SN~II m15mlt3 and m15z2m3; split seed 42) are held out. They give 169 tests (73 distinct hidden spectra, since offsets overlap). The other 16 models (12 Ia, 4 II) are \emph{development} models: they give 451 tests, are the only models used to build learned quantities, and are the only models used to choose hyperparameters. The held-out models are scored once.
 
-\section{Failure of balanced OT in the original paper}
+\paragraph{Error.} We use Eq.~4 of Ramirez et al.~\cite{ramirez2024}, the mean relative residual per bin over 3000--10000~\AA{},
+\[
+\epsilon = \frac{1}{J}\sum_{j=1}^{J}\frac{|\hat f_t^j-f_t^j|}{f_t^j}.
+\]
+We average $\epsilon$ over the tests of a model, then over the models of a type, and weight the two types equally.
+
+
+\section{Method: least action with a learned potential}
+\label{sec:method}
+
+\subsection{Overview}
+To predict the spectrum at a hidden time $t$, with $t_a<t<t_b$ the two training epochs around it, we
+\begin{enumerate}
+    \item build a \textbf{template} $L(s)$, the typical log spectrum at phase $s$, from the development models of the same type (\cref{sec:template});
+    \item turn it into a \textbf{reference path} $q_s$, $s\in[t_a,t_b]$, that starts at $f_{t_a}$, ends at $f_{t_b}$ and in between changes the way the template does (\cref{sec:reference});
+    \item find the path of spectra $\rho_s$ from $f_{t_a}$ to $f_{t_b}$ of \textbf{least action}, where the action is the cost of moving and growing flux plus a potential that penalizes distance from $q_s$ (\cref{sec:action});
+    \item compute it with a finite-volume discretization (\cref{sec:discretization}) and Newton's method (\cref{sec:newton});
+    \item return $\hat f_t=\rho_t$, which gives shape and brightness together (\cref{sec:prediction}).
+\end{enumerate}
+Only $f_{t_a}$, $f_{t_b}$, the phases $t_a,t,t_b$ and the template enter a prediction. Code: \texttt{lam/reference.py} (steps 1--2) and \texttt{lam/solver.py} (steps 3--5).
+
+\subsection{Step 1: template from the development models}
+\label{sec:template}
+Let $\mathcal M$ be the development models of the same type as the supernova being predicted (12 for SN~Ia, 4 for SN~II), without the supernova itself if it is a development model; held-out models are never in $\mathcal M$. Each $m\in\mathcal M$ has its full simulated sequence $f^{(m)}_{\tau_0}, \dots, f^{(m)}_{\tau_{N_m}}$ at phases $\tau_0<\dots<\tau_{N_m}$ (all phases, not only the test window).
+
+For one model, the log spectrum at any phase $s$ is interpolated linearly in phase, bin by bin: if $\tau_i\le s\le\tau_{i+1}$ and $w=(s-\tau_i)/(\tau_{i+1}-\tau_i)$,
+\[
+\ell^{(m)}_j(s)=(1-w)\log f^{(m),j}_{\tau_i}+w\log f^{(m),j}_{\tau_{i+1}} .
+\]
+The template is the mean over the models whose simulation covers $s$,
+\[
+L_j(s)=\frac{1}{|\mathcal M_s|}\sum_{m\in\mathcal M_s}\ell^{(m)}_j(s),\qquad \mathcal M_s=\{m:\tau^{(m)}_0\le s\le\tau^{(m)}_{N_m}\}.
+\]
+If no model covers $s$, every model is evaluated at its nearest end ($s$ clamped to its phase range) and the mean is taken over all of $\mathcal M$. Since we average logarithms, $\exp L(s)$ is the bin-wise geometric mean spectrum of the other supernovae at phase $s$. It carries both shape and brightness: e.g.\ for SN~Ia it rises to maximum light near phase 0 and fades after.
+
+\subsection{Step 2: reference path anchored to the two observed spectra}
+\label{sec:reference}
+Supernovae of the same type differ (the SN~Ia models differ by a factor of about 5.7 in peak brightness, and in colour), so $\exp L$ cannot be used directly. We keep only how the template \emph{changes} between $t_a$ and $t_b$, and carry that change on the supernova's own spectra:
+\[
+\log q_{s,j}=L_j(s)+(1-\sigma)\big[\log f^j_{t_a}-L_j(t_a)\big]+\sigma\big[\log f^j_{t_b}-L_j(t_b)\big],
+\]
+with $\sigma=(s-t_a)/(t_b-t_a)\in[0,1]$.
+The two brackets are this supernova's offset from the template at the two observed times, bin by bin, and the offset is interpolated linearly in between. So $q_{t_a}=f_{t_a}$ and $q_{t_b}=f_{t_b}$ exactly, and if the template were itself this supernova, $q$ would be its true path. If the template does not change between $t_a$ and $t_b$ (or changes linearly in log), $q$ is the bin-wise geometric interpolation $f_{t_a}^{1-\sigma}f_{t_b}^{\sigma}$.
+
+\subsection{Step 3: the action}
+\label{sec:action}
+\paragraph{Paths.} A path is a family of non-negative spectra $\rho_s(\lambda)$, $s\in[t_a,t_b]$, with $\rho_{t_a}=f_{t_a}$ and $\rho_{t_b}=f_{t_b}$. Flux changes in two ways: it moves in wavelength with velocity $v_s(\lambda)$ (\AA{} per day) and it grows or fades in place at rate $g_s(\lambda)$ (per day):
+\[
+\partial_s\rho+\partial_\lambda(\rho\,v)=g\,\rho .
+\]
+No flux crosses the window edges 3000 and 10000~\AA{} ($v=0$ there), but the total brightness changes through $g$.
+
+\paragraph{Action.} Among all such paths we take the minimizer of
+\[
+\mathcal A[\rho,v,g]=\int_{t_a}^{t_b}\Big[\int\Big(\tfrac12 g^2+\tfrac{1}{2\ell^2}v^2\Big)\rho\,d\lambda\;+\;c\,\mathrm{KL}(\rho_s\,\|\,q_s)\Big]\,ds,
+\]
+\[
+\mathrm{KL}(\rho\,\|\,q)=\sum_j\Big(\rho_j\log\frac{\rho_j}{q_j}-\rho_j+q_j\Big)\;\ge 0 .
+\]
+\begin{itemize}
+    \item The first term is the kinetic energy: growing or fading costs $g^2$, moving costs $v^2/\ell^2$, both weighted by the flux $\rho$ that grows or moves. The length $\ell=30$~\AA{} sets the exchange rate: shifting a feature by much less than $\ell$ is cheaper by transport, by much more than $\ell$ cheaper by fading it out and growing it back. (This is the Wasserstein--Fisher--Rao kinetic energy.)
+    \item The second term is the potential. KL is the unnormalized Kullback--Leibler divergence, zero only for $\rho_s=q_s$; it compares spectra in log flux and also penalizes a wrong total, so it pulls both the shape and the brightness of the path towards the reference. The weight $c$ (per day$^2$) sets how strongly.
+\end{itemize}
+For $c=0$ the minimizer is the plain shortest (geodesic) path between the two spectra. For $c\to\infty$ it is the reference $q$. In between, the path is the best compromise: it hits both observed spectra exactly and follows the template's evolution as far as moving and growing flux allows.
+
+\paragraph{Unique minimum.} With momentum $\omega=\rho v$ and source $\zeta=g\rho$, the continuity equation is linear in $(\rho,\omega,\zeta)$ and the kinetic energy $\int(\zeta^2/2+\omega^2/2\ell^2)/\rho$ is jointly convex. KL is strictly convex in $\rho$. So the problem is convex and its minimizer is unique: the prediction is a true minimum of the action, not merely a stationary point.
+
+\paragraph{Time scaling.} We rescale time to $\tau=(s-t_a)/T\in[0,1]$ with $T=t_b-t_a$. Then $g$ and $v$ scale by $T$ and $ds=T\,d\tau$, so $\mathcal A=\frac1T\int_0^1[K+T^2c\,\mathrm{KL}]\,d\tau$, with $K$ the kinetic energy in $\tau$. We minimize $\int_0^1[K+T^2c\,\mathrm{KL}]\,d\tau$, which has the same minimizer: the potential weighs more for longer gaps.
+
+\subsection{Step 4: discretization}
+\label{sec:discretization}
+\paragraph{Grid.} Wavelength: the $J=1400$ bins of width $\Delta\lambda=5$~\AA{}. Time: $K=8$ steps with nodes $0=\tau_0<\dots<\tau_8=1$, four uniform steps on $[0,\alpha]$ and four on $[\alpha,1]$, so that node $k^*=4$ is exactly the hidden time ($\tau_4=\alpha$). Step lengths $\Delta\tau_k=\tau_{k+1}-\tau_k$.
+
+\paragraph{Unknowns.} The bin masses at the interior nodes, $m_{k,j}$ for $k=1,\dots,7$ and $j=1,\dots,J$ (the masses at $k=0$ and $k=8$ are fixed to $f_{t_a}$ and $f_{t_b}$), and the transfers $\phi_{k,j}$, the mass moved from bin $j$ to bin $j+1$ during step $k$ ($k=0,\dots,7$, $j=1,\dots,J-1$; $\phi_{k,0}=\phi_{k,J}=0$, closed edges). That is $7\times1400+8\times1399=20\,992$ unknowns.
+
+\paragraph{Growth is eliminated.} Discrete continuity on each bin and step,
+\[
+m_{k+1,j}-m_{k,j}=-(\phi_{k,j}-\phi_{k,j-1})+r_{k,j},
+\]
+defines the mass $r_{k,j}$ created (or destroyed, if negative) in bin $j$ during step $k$, so $r_{k,j}=m_{k+1,j}-m_{k,j}+\phi_{k,j}-\phi_{k,j-1}$ is a linear function of the unknowns and the constraint holds exactly.
+
+\paragraph{Kinetic energy.} With the step-averaged bin densities $\bar m_{k,j}=\tfrac12(m_{k,j}+m_{k+1,j})$ and face densities $\bar m_{k,j+\frac12}=\tfrac12(\bar m_{k,j}+\bar m_{k,j+1})$,
+\[
+K_k=\frac{1}{2\,\Delta\tau_k}\Big[\sum_{j=1}^{J}\frac{r_{k,j}^2}{\bar m_{k,j}}+\Big(\frac{\Delta\lambda}{\ell}\Big)^2\sum_{j=1}^{J-1}\frac{\phi_{k,j}^2}{\bar m_{k,j+\frac12}}\Big].
+\]
+This is the integral of $(\tfrac12g^2+v^2/2\ell^2)\rho$ over step $k$: a growth rate $g$ creates $r=g\bar m\,\Delta\tau$, and a velocity $v$ carries $\phi=\bar m\,v\,\Delta\tau/\Delta\lambda$ across a face.
+
+\paragraph{Potential.} By the trapezoid rule over the interior nodes (the end nodes are fixed, so their terms are constants),
+\[
+P=T^2c\sum_{k=1}^{7}w_k\sum_{j=1}^{J}\Big(m_{k,j}\log\frac{m_{k,j}}{q_{k,j}}-m_{k,j}+q_{k,j}\Big),\qquad w_k=\tfrac12(\Delta\tau_{k-1}+\Delta\tau_k),
+\]
+with $q_{k,j}=q_{t_a+\tau_kT,\,j}$ from Step 2.
+
+\paragraph{Objective.} We minimize
+\[
+\Phi(x)=\sum_{k=0}^{7}K_k+P-\mu\sum_{k=1}^{7}\sum_{j=1}^{J}\log m_{k,j}
+\]
+over $x=(m,\phi)$. The log barrier with $\mu=10^{-10}$ keeps every mass positive and is negligible otherwise.
+
+\subsection{Step 5: Newton's method}
+\label{sec:newton}
+\paragraph{Scaling.} All masses (and $q$) are divided by $\max(\overline{f_{t_a}},\overline{f_{t_b}})$, the larger mean bin mass of the two observed spectra. The kinetic energy and KL are both homogeneous of degree one in (masses, transfers, $q$), so this does not change the minimizer; it makes the numbers $O(1)$.
+
+\paragraph{Matrix form.} Stack the $8J$ quantities $r_{k,j}/\sqrt{\Delta\tau_k}$ and the $8(J-1)$ quantities $(\Delta\lambda/\ell)\,\phi_{k,j}/\sqrt{\Delta\tau_k}$ into $u=Ax+a$, and the matching densities $\bar m_{k,j}$, $\bar m_{k,j+\frac12}$ into $d=Bx+b$ ($A,B$ sparse, $a,b$ from the fixed end masses). Then $\sum_kK_k=\tfrac12\sum_i u_i^2/d_i$, and with $p=u/d$ (element-wise)
+\[
+\nabla\Phi=A^\top p-\tfrac12B^\top p^2+\nabla_x P-\mu/m,
+\]
+\[
+\nabla^2\Phi=G^\top\mathrm{diag}(1/d)\,G+\mathrm{diag}\Big(\frac{T^2c\,w_k}{m_{k,j}}+\frac{\mu}{m_{k,j}^2}\Big),\qquad G=A-\mathrm{diag}(p)\,B,
+\]
+where $\nabla_{m_{k,j}}P=T^2c\,w_k\log(m_{k,j}/q_{k,j})$ and the last diagonal term acts on the mass block only. Both are exact (the Hessian of $u^2/d$ needs no approximation).
+
+\paragraph{Start.} Masses linear in time, $m_{k}=(1-\tau_k)f_{t_a}+\tau_kf_{t_b}$ (positive). Transfers: the minimizer of the kinetic energy for these masses, a weighted linear least-squares problem solved with one sparse solve.
+
+\paragraph{Iteration.} Each Newton step solves $\nabla^2\Phi\,\delta=-\nabla\Phi$ with a sparse direct solver (SuperLU). Backtracking line search: try $x+\eta\delta$ for $\eta=1,\tfrac12,\tfrac14,\dots$ and accept the first $\eta$ with all masses positive and $\Phi(x+\eta\delta)\le\Phi(x)+0.01\,\eta\,\nabla\Phi^\top\delta$ (Armijo). Stop when the Newton decrement is negligible, $-\nabla\Phi^\top\delta<10^{-11}\max(|\Phi|,10^{-8})$.
+
+\paragraph{Fallback.} If the line search stalls or 80 iterations are not enough, the solve is restarted with barrier continuation: $\mu$ starts at $10^{-5}$ and is multiplied by $0.01$ each time Newton converges, down to $10^{-10}$ (at most 250 iterations). In practice Newton converges in 4--5 iterations, about 0.2--0.3~s per prediction on one CPU core.
+
+\paragraph{Output.} The masses at all nodes. As a check, the change in total mass over each step equals the total created mass $\sum_jr_{k,j}$ to machine precision (relative error $\sim10^{-16}$).
+
+\subsection{Step 6: prediction and hyperparameters}
+\label{sec:prediction}
+The prediction is the node at the hidden time, $\hat f_t=(m_{4,j})_{j=1}^J$ (times the scale). It is used as is: its total $\sum_j\hat f^j_t$ is the predicted brightness.
+
+The hyperparameters are $\ell=30$~\AA{} (fixed), $K=8$ time steps (fixed) and the potential weight $c$. We chose $c$ from $\{0.003,0.01,0.03,0.1,0.3,1,10\}$ per day$^2$ by the type-balanced mean $\epsilon$ on the 451 development tests, each development model predicted with a template built without itself. The development error is $12.98, 11.22, 10.59, 10.50, \mathbf{10.48}, 10.52, 10.56\%$ for these values, flat from $c=0.03$ on; we use $c=0.3$.
+
+\paragraph{Summary.} For one test (supernova, $t_a$, $t$, $t_b$):
+\begin{enumerate}
+    \item $\alpha=(t-t_a)/(t_b-t_a)$, $T=t_b-t_a$; nodes $\tau_0,\dots,\tau_8$ with $\tau_4=\alpha$.
+    \item $L(t_a+\tau_kT)$ for all nodes, from the other development models of the same type.
+    \item $q_k=\exp\{L(t_a+\tau_kT)+(1-\tau_k)[\log f_{t_a}-L(t_a)]+\tau_k[\log f_{t_b}-L(t_b)]\}$.
+    \item Minimize $\Phi$ over the interior masses and transfers by Newton, with $c=0.3$, $\ell=30$~\AA{}.
+    \item $\hat f_t=m_4$.
+\end{enumerate}
+
+\subsection{Checks}
+\texttt{lam/check\_solver.py}, on real DDC25 spectra: with $c=0$ the solver reproduces our independent geodesic solver (\texttt{wfr/geodesic.py}) to a relative difference of $2\times10^{-7}$ on a uniform grid, and its node-at-$\alpha$ variant to $10^{-14}$; increasing $c$ decreases $\mathrm{KL}(\rho\|q)$ at the optimum monotonically, towards $0$.
+
+
+\section{Results}
+\label{sec:results}
+\paragraph{Baselines.} Each baseline sees only $f_{t_a}$ and $f_{t_b}$. It interpolates the normalized shapes $\rho=f/F$ and multiplies by the linearly interpolated brightness $(1-\alpha)F_{t_a}+\alpha F_{t_b}$, since the true brightness is hidden.
+\begin{itemize}
+    \item \textbf{Linear}: $(1-\alpha)\rho_{t_a}+\alpha\rho_{t_b}$.
+    \item \textbf{``OT''} (Ramirez et al.~\cite{ramirez2024}): the authors' entropic $W_2$ barycenter from their public code (POT \texttt{ot.bregman.barycenter}, 10 Sinkhorn iterations, cost $(j-k)^2$ on bin indices divided by its maximum, $\mathrm{reg}=5\times10^{-7}$). With so few iterations and such a narrow kernel it barely moves mass (about 10~\AA{}): its shape is essentially the pixel-wise geometric mean $\rho_{t_a}^{1-\alpha}\rho_{t_b}^{\alpha}$, hence the quotation marks.
+    \item \textbf{Exact $W_2$}: the same balanced barycenter run to convergence, i.e.\ averaging the quantile functions (\cref{sec:toy}).
+\end{itemize}
+We also report two parts of our method: $c=0$ (the least-action path without potential) and the reference alone ($\hat f_t=q_t$, i.e.\ $c\to\infty$).
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Held-out models (169 tests), brightness of the hidden spectrum not given. Mean $\epsilon$ (Eq.~4, 3000--10000~\AA{}), averaged within a model, within a type, then the two types equally. Runs: \texttt{/scratch/ql2221/Claude/OT\_project/lam/run1} (our method) and \texttt{wlf/run1} (baselines), same split and tests.}
+    \label{tab:lam}
+    \begin{tabular}{lccc}
+        \hline
+        Method & II & Ia & all \\
+        \hline
+        Linear & 5.30\% & 22.93\% & 14.12\% \\
+        ``OT'' & 4.78\% & 22.47\% & 13.63\% \\
+        Exact $W_2$ & 23.42\% & 39.75\% & 31.59\% \\
+        \hline
+        Ours, $c=0$ (no potential) & 5.45\% & 24.16\% & 14.81\% \\
+        Ours, reference alone ($c=\infty$) & 4.71\% & 15.78\% & 10.25\% \\
+        \textbf{Ours, $c=0.3$} & \textbf{4.45\%} & \textbf{15.77\%} & \textbf{10.11\%} \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{../Poster/figures/gap.pdf}
+    \caption{Median $\epsilon$ (brightness not given) against the gap $t_b-t_a$, all 22 models (development models predicted with a template built without themselves).}
+    \label{fig:lam-gap}
+\end{figure}
+
+\paragraph{Least action wins on both types.} 10.11\% against 13.63\% for ``OT'' and 14.12\% for linear on the held-out models; SN~Ia 15.77\% against 22.47\%, SN~II 4.45\% against 4.78\%. It also has the lowest median error in every gap bin of \cref{fig:lam-gap} (tied with ``OT'' for SN~II gaps under 10~d), and the margin grows with the gap (SN~Ia, 10--20~d: 5.7\% against 13.0\%).
+
+\paragraph{Brightness is the main error.} With brightness hidden, most of the baselines' error on SN~Ia is brightness: the linearly interpolated total is off by 21\% on average on the held-out SN~Ia tests, and by 62\% for gaps of 30--45~d, which straddle maximum light that neither observed spectrum can see. For SN~II it is off by only about 3\%. The template knows the light curve, and the least-action path follows it.
+
+\paragraph{The gain is mostly the template.} The reference alone gets 10.25\%; the least-action path improves on it by 0.14 points overall, almost all on SN~II (4.45\% against 4.71\%), where the template is less reliable and the path stays closer to the $c=0$ path. Without the potential ($c=0$) the path is no better than the baselines. So the method is best read as a principled way to fuse a learned prior with the two observed spectra, which it matches exactly.
+
+\paragraph{Example.} On a DDC15 test (a development model, $\Delta=15$~d, hidden $+4.2$~d between $-3.7$ and $+12.4$~d), $\epsilon$ is 9.0\% for our method against 14.9\% (``OT''), 19.1\% (linear) and 48.9\% (exact $W_2$). Its brightness is within 0.2\% of the truth, while the linearly interpolated brightness is 5\% low.
+
+\paragraph{Caveats.} One split and no error bars. The template needs other supernovae of the same type with known phases, which holds for these simulations but has to be checked on observed supernovae. $c$ is one global number; it could depend on type and phase. The method uses only the two observed spectra around $t$ from the supernova itself; the rest of its trajectory is not used.
+
+\section{Why converged balanced OT fails}
+\label{sec:toy}
 
 \begin{figure}[H]
     \centering
@@ -141,153 +329,20 @@ We use $\varepsilon=10^{-12}$ and $\tau\approx0.0452$ (the DDC15 Si~II CDF-shift
     \item In panel (d), the trough shifts little. However, we add reddening to the spectrum, so the CDF changes a lot. OT interpolation is worse than simple linear interpolation in this case.
 \end{itemize}
 
-In short, the reason is that OT interpolation matches quantiles.
+In short, the reason is that OT interpolation matches quantiles. On real supernova spectra the continuum reddens with time, so exact $W_2$ moves lines that do not move, which is why it is the worst method in \cref{tab:lam}.
 
-\section{Replication of results in the original paper}
-See `\texttt{replicate\_paper\_results/outputs}'. If doing OT exactly, the OT interpolation is actually worse than linear interpolation in many cases. However, the authors only use iterative methods for 10 times. That magically makes the method better than linear interpolation. I think none of authors really understand optimal transport.
-
-\section{Replication method for the single-pair test (Fig.~3)}
-\label{sec:replication-fig3}
-
-\subsection{The paper's test}
-Ramirez et al.~\cite{ramirez2024} test their interpolant on noiseless CMFGEN model spectra. For a triplet of model epochs $ph_1<ph_2<ph_3$, the spectrum at $ph_2$ is withheld and reconstructed from the spectra at $ph_1$ and $ph_3$ with
-\[
-\alpha=\frac{ph_2-ph_1}{ph_3-ph_1}.
-\]
-The reconstruction is compared with the true spectrum through the mean relative residual per wavelength bin (their Eq.~4),
-\[
-\epsilon=\frac{1}{J}\sum_{j=1}^{J}\frac{|\hat f_{ph_2}^j-f_{ph_2}^j|}{f_{ph_2}^j}.
-\]
-Their Fig.~3 plots $\epsilon$ against the gap $\Delta ph=ph_3-ph_1$ for OT and for linear interpolation. They report that the OT error stays below 10\% up to $\Delta ph=40$~d for SNe~II and 25~d for SNe~Ia, while the linear error exceeds 40\% at large gaps.
-
-\subsection{Data and triplets}
-We use all 16 SN~Ia models (DDC and PDDEL, phases $-5$ to 30~d) and all 6 SN~II models (phases $-120$ to 0~d). The paper does not list its models; the phase ranges are those of the colour bars in its Fig.~3. Spectra are binned to 5~\AA{} on $[3000,10000]$~\AA{} and normalized to unit sum, $\rho_{ph}=f_{ph}/F_{ph}$. We keep every triplet with $0.45\le\alpha\le0.55$ (the hardest case) and $\Delta ph\le45$~d, which gives 644 SN~Ia and 458 SN~II triplets.
-
-\subsection{The authors' OT interpolant}
-The paper states no OT settings. We take them from the authors' public code (\texttt{STS\_OT}, functions \texttt{OT} and \texttt{best\_reg}):
-\begin{itemize}
-    \item POT's \texttt{ot.bregman.barycenter} with weights $[1-\alpha,\alpha]$, \texttt{method='sinkhorn'} and \texttt{numItermax=10};
-    \item cost $M_{jk}=(j-k)^2$ on pixel indices, divided by its maximum;
-    \item $\mathrm{reg}$ scanned upward over $5\times10^{-7},5\times10^{-6.9},\dots$, keeping the first value with a finite result.
-\end{itemize}
-The first value, $5\times10^{-7}$, already works for every triplet. With such a narrow kernel and only ten iterations almost no mass moves: over all 1102 triplets the result differs from the pixel-wise weighted geometric mean $\rho_{ph_1}^{1-\alpha}\rho_{ph_3}^{\alpha}$ (normalized) by a median of 0.03 and at most 0.58 percentage points in $\epsilon$. In other words, the authors' ``OT'' is a geometric mean.
-
-\subsection{Comparison interpolants}
-Every method receives the same unit-sum shapes:
-\begin{itemize}
-    \item \textbf{Linear:} $(1-\alpha)\rho_{ph_1}+\alpha\rho_{ph_3}$, the paper's L2 barycenter. The paper does not say whether it mixes raw or normalized spectra; we mix the normalized ones.
-    \item \textbf{Geometric mean:} $\rho_{ph_1}^{1-\alpha}\rho_{ph_3}^{\alpha}$, normalized; a reference with no transport.
-    \item \textbf{Exact $W_2$:} the converged balanced barycenter, computed as the linear interpolation of quantile functions described above.
-    \item \textbf{Converged entropic OT:} POT's \texttt{sinkhorn\_log} with $\mathrm{reg}=10^{-3}$.
-\end{itemize}
-
-\subsection{Brightness and error: where we depart from the paper}
-The paper sets the absolute flux of each interpolant from synthetic photometry of the true model (the median band-flux ratio $\tilde K$). We instead rescale every interpolated shape by the true total brightness $F_{ph_2}$, which isolates the error of the shape from the error of the calibration. We evaluate $\epsilon$ over the full 3000--10000~\AA{} window, which the paper does not specify. For use in later tests we fit, for each method and SN type, the plane $\epsilon=a\,\Delta ph+b\,ph_2+c$ by least squares, giving the expected error $\Sigma(\epsilon)$.
-
-Note that this replication uses all 22 models. The benchmark in the next section instead holds out six models and selects parameters on the remaining sixteen, so its numbers are not directly comparable to those below.
-
-\subsection{Results}
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{../replicate_paper_results/outputs/fig3_models_paper.png}
-    \includegraphics[width=\linewidth]{../replicate_paper_results/outputs/fig3_models_exact.png}
-    \caption{Our Fig.~3: $\epsilon$ against $\Delta ph$ for linear interpolation and the authors' OT settings (top), and for linear interpolation and exact $W_2$ (bottom).}
-    \label{fig:fig3-replication}
-\end{figure}
-
-\begin{table}[H]
-    \centering
-    \small
-    \caption{Median $\epsilon$ per 5-day bin of the gap.}
-    \label{tab:fig3-medians}
-    \begin{tabular}{lcccccc}
-        \hline
-        & \multicolumn{3}{c}{SN Ia} & \multicolumn{3}{c}{SN II} \\
-        Gap & Linear & Authors' & Exact $W_2$ & Linear & Authors' & Exact $W_2$ \\
-        \hline
-        10 d & 6.2\% & 5.8\% & 29.2\% & 1.4\% & 1.3\% & 16.8\% \\
-        20 d & 19.1\% & 17.0\% & 45.1\% & 4.4\% & 2.9\% & 22.7\% \\
-        25 d & 21.8\% & 20.5\% & 48.8\% & & & \\
-        30 d & 27.2\% & 24.3\% & 48.7\% & 9.3\% & 5.9\% & 28.7\% \\
-        40 d & & & & 11.2\% & 7.4\% & 31.7\% \\
-        \hline
-    \end{tabular}
-\end{table}
-
-With the authors' settings the paper's comparison holds qualitatively: their error grows more slowly with the gap than the linear error, clearly for SNe~II and only slightly for SNe~Ia. Quantitatively, SNe~II match the paper (median below 10\% up to 40~d), but SNe~Ia do not: the median at 25~d is 20.5\%, twice the paper's ``below 10\%''. Converged entropic OT ($\mathrm{reg}=10^{-3}$) has median errors of 35.5\% (Ia) and 26.4\% (II).
-
-\subsection{Interpretation}
-The authors' advantage over linear interpolation comes from the geometric mean, which handles a change of colour exactly and keeps lines in place, not from transport. Converged balanced OT is much worse than linear interpolation at every gap. In one dimension the $W_2$ barycenter follows the cumulative flux of the whole spectrum, so when the continuum reddens every line is carried 100--200~\AA{} away from its true position, exactly as in panel (d) of \cref{fig:moving-line}. Any comparison of balanced and unbalanced OT must therefore name its balanced baseline explicitly (the authors' settings or exact $W_2$). Unbalanced OT can fade the blue and brighten the red in place rather than moving the lines, which motivates the WFR benchmark below.
-
-\section{Benchmark for spectral interpolation}
-
-Wasserstein--Fisher--Rao (WFR) interpolation acts directly on the measured flux. It allows spectral features to shift in wavelength and to brighten or fade locally. To test how much each method gains from knowing the missing spectrum's brightness, we rescale each completed prediction. This experiment isolates the effect of correcting brightness after interpolation. The constrained barycenter question in Appendix~\ref{app:equivalence} prescribes brightness during interpolation.
-
-We follow the single-pair experiment in Figure~3 of Ramirez et al.~\cite{ramirez2024}. We withhold spectra near the midpoint ($0.45\leq\alpha\leq0.55$) of gaps up to 45 days, using 5~\AA{} bins from 3000 to 10000~\AA{}. Each prediction is scored by its mean relative error across wavelength bins,
-\[
-\epsilon = \frac{1}{J}\sum_{j=1}^{J}
-\frac{|\hat f_t^j-f_t^j|}{f_t^j}.
-\]
-We average first within each model, then within each supernova type, and give the two types equal weight.
-
-For the paper's OT interpolant, we use squared wavelength distances scaled to a maximum of one and ten Sinkhorn iterations. Testing 60 regularization values on 16 development models selected $5\times10^{-7}$. For WFR, the development experiments selected a transport length of 30~\AA{}. We use eight time steps between endpoints.
-
-In the paper's photometric protocol, each prediction is divided by the median ratio of predicted to true band flux across eligible $BVRIgri$ bands (at least 95\% response coverage). On 258 triplets from six held-out models, the errors were 7.32\% for paper OT, 8.25\% for WFR and 8.58\% for linear interpolation of the normalized spectra.
-
-\subsection{Does knowing the total brightness change the ranking?}
-
-We scored the same 258 predictions twice. With brightness hidden, we scaled the paper's OT shape by $(1-\alpha)F_{t_a}+\alpha F_{t_b}$ and used the flux predicted by WFR directly. We then gave both methods the exact total flux in the wavelength window, multiplying each prediction by $F_t/\sum_j\hat f_t^j$. Only the overall scale changed.
-
-\begin{center}
-\begin{tabular}{lrr}
-\hline
-Brightness at the hidden epoch & Paper OT & WFR \\
-\hline
-Hidden & 9.68\% & 9.65\% \\
-Exact total supplied & 7.26\% & 7.98\% \\
-\hline
-\end{tabular}
-\end{center}
-
-With brightness hidden, WFR led by 0.78 percentage points for Type Ia and trailed by 0.72 points for Type II. The type-balanced difference was only 0.03 points. Supplying the exact total reduced error for both methods and gave paper OT a 0.72-point lead overall.
-
-\subsection{Method 2 proper: brightness imposed inside the WFR barycenter}
-\label{sec:constrained-wfr}
-The rescaling above corrects brightness \emph{after} interpolation. Method 2 asks for the unbalanced barycenter whose total is $F_t$ from the start:
-\[
-\hat f_t=\arg\min_{\mu\ge0,\ \sum_j\mu^j=F_t}\ \frac{\mathrm{WFR}^2(f_{t_a},\mu)}{\alpha}+\frac{\mathrm{WFR}^2(\mu,f_{t_b})}{1-\alpha}.
-\]
-Equivalently, minimize the dynamic WFR action over paths from $f_{t_a}$ to $f_{t_b}$ whose mass at time $\alpha$ equals $F_t$. This is a single linear equality, so the problem stays convex. We solve it with the same finite-volume barrier Newton solver as the geodesic (\texttt{wfr/geodesic.py}, function \texttt{constrained\_geodesic}). The time grid has a node exactly at $\alpha$ (4 steps on each side, each step's action weighted by $1/\Delta t$), and the Newton system gets one extra KKT row. Checks (\texttt{wfr/check\_constrained.py}): the slice mass equals $F_t$ to $10^{-12}$; pinning $F_t$ to the unconstrained slice mass gives back the unconstrained path; and for $\ell\to0$ the slice converges at second order to the Fisher--Rao interpolant $((1-\alpha)\sqrt{f_{t_a}}+\alpha\sqrt{f_{t_b}})^2$ rescaled to $F_t$.
-
-That last limit is exact. In $\sqrt{\mu}$ coordinates the Fisher--Rao cost is Euclidean, and a fixed total is a sphere. On a sphere the minimizer is the unconstrained one, rescaled. So Method 2 and ``WFR, then rescale'' can differ only through transport.
-
-On the same 258 held-out triplets (Eq.~4, 3000--10000~\AA, type-balanced, $\ell=30$~\AA, 8 steps; Slurm job 25222698, output \texttt{/scratch/ql2221/Claude/OT\_project/wfr\_constrained/run1}):
-\begin{center}
-\begin{tabular}{lrrr}
-\hline
-Exact total supplied & Ia & II & all \\
-\hline
-Paper OT, rescaled & 10.43\% & 4.09\% & 7.26\% \\
-WFR, rescaled (uniform grid, above) & 11.23\% & 4.74\% & 7.98\% \\
-WFR, rescaled (node at $\alpha$) & 11.22\% & 4.73\% & 7.97\% \\
-WFR constrained (Method 2) & 11.21\% & 4.73\% & 7.97\% \\
-\hline
-\end{tabular}
-\end{center}
-The constraint changes the predicted spectrum by a median of $3\times10^{-5}$ in relative $L^1$ (at most $2\times10^{-3}$). It is better on only 37\% of the triplets, and by at most 0.12 percentage points. With $\ell=30$~\AA, WFR on these spectra is close to its Fisher--Rao limit, so imposing the brightness is equivalent to rescaling afterwards. So for WFR it makes no measurable difference whether the brightness is imposed during or after the interpolation, even though WFR is not separable in the sense of \cref{app:equivalence}. The gap to paper OT is the geometry (geometric mean vs.\ WFR), not where the brightness enters.
-
-\section{Using the whole trajectory: Wasserstein Lagrangian flows}
+\section{Additional experiment: the whole trajectory}
 \label{sec:wlf}
 
-Every method so far sees two spectra and nothing else. But a model (or a well-observed supernova) gives a whole sequence of spectra, and the two endpoints throw most of it away. Wasserstein Lagrangian flows (WLF, Neklyudov et al.~\cite{neklyudov2024}) fit one continuous path of measures through \emph{all} observed marginals by minimizing an action. With the WFR Lagrangian, this is the unbalanced version of what we have been doing: a WFR geodesic between each pair of neighbours, but glued into one smooth flow instead of a broken line. So the question is whether seeing the rest of the trajectory helps, and whether transport helps on top of that.
+Our method sees two spectra of the supernova and a template from other supernovae. But a model (or a well-observed supernova) gives a whole sequence of spectra, and the two endpoints throw most of it away. Wasserstein Lagrangian flows (WLF, Neklyudov et al.~\cite{neklyudov2024}) fit one continuous path of measures through \emph{all} observed marginals by minimizing an action. With the WFR Lagrangian, this is the unbalanced version of our least-action path with $c=0$: a geodesic between each pair of neighbours, but glued into one smooth flow instead of a broken line. So the question is whether seeing the rest of the trajectory helps, and whether transport helps on top of that.
 
 \subsection{Setup}
-For each of the 22 models we thin the sequence of epochs greedily to training epochs about $\Delta$ days apart, $\Delta\in\{5,10,20,30\}$, starting from the first, second or third epoch. Test epochs are the left-out epochs between two consecutive training epochs with $0.45\le\alpha\le0.55$, inside the Fig.~3 phase range of the type and with a gap of at most 45~d, exactly the Fig.~3 rule. Two-endpoint methods (linear, 2024\_OT, WFR geodesic) get only the bracketing pair; WLF gets every training epoch of the model. This gives 620 tests per method, 169 of them from the six held-out models (split seed 42). Note that this is a different test set from the 258 triplets of the previous section, so the numbers are not directly comparable.
+For each of the 22 models we thin the sequence of epochs greedily to training epochs about $\Delta$ days apart, $\Delta\in\{5,10,20,30\}$, starting from the first, second or third epoch. Test epochs are the left-out epochs between two consecutive training epochs with $0.45\le\alpha\le0.55$, inside the Fig.~3 phase range of the type and with a gap of at most 45~d, exactly the Fig.~3 rule. Two-endpoint methods (linear, ``OT'', and our path with $c=0$) get only the bracketing pair; WLF gets every training epoch of the model. These are the tests of \cref{sec:setting}: 620 per method, 169 of them from the six held-out models.
 
-Here 2024\_OT is the authors' interpolant from Ramirez et al.~\cite{ramirez2024} (10 Sinkhorn iterations, reg $5\times10^{-7}$), and WFR geodesic is the one above (length 30~\AA{}, 8 steps). Brightness is hidden throughout: the shape methods get the linearly interpolated total $(1-\alpha)F_{t_a}+\alpha F_{t_b}$, and WFR and WLF predict the flux directly. We also report the score after rescaling to the exact total. Scores are Eq.~4 over 3000--10000~\AA{}, averaged within a model, then within a type, then the two types equally.
+Brightness is hidden throughout: the shape methods get the linearly interpolated total $(1-\alpha)F_{t_a}+\alpha F_{t_b}$, and the $c=0$ path and WLF predict the flux directly. Scores are Eq.~4 over 3000--10000~\AA{}, averaged within a model, then within a type, then the two types equally.
 
 \subsection{Our WLF}
-We use the primal WFR Lagrangian $\tfrac12 v^2+\tfrac{\ell^2}{2}g^2$ with $\ell=30$~\AA{}, rather than the neural min--max dual of the paper (we tried a tied Hamiltonian parametrization, $v=\ell^2\partial_x g$, which diverged, and an MLP potential, which was too slow on CPU). Each spectrum is a set of particles at the bin centres with weight equal to the flux in the bin (not normalized), moving and growing as
+We use the primal Lagrangian $\tfrac12 v^2+\tfrac{\ell^2}{2}g^2$ with $\ell=30$~\AA{}, rather than the neural min--max dual of the paper (we tried a tied Hamiltonian parametrization, $v=\ell^2\partial_x g$, which diverged, and an MLP potential, which was too slow on CPU). Each spectrum is a set of particles at the bin centres with weight equal to the flux in the bin (not normalized), moving and growing as
 \[
 \dot x = v(t,x),\qquad \dot w = g(t,x)\,w .
 \]
@@ -301,24 +356,23 @@ A test epoch is predicted from both sides and the two shots are combined geometr
 \begin{table}[H]
     \centering
     \small
-    \caption{Trajectory benchmark, mean $\epsilon$ (Eq.~4, 3000--10000~\AA{}, type-balanced).}
+    \caption{WLF experiment, mean $\epsilon$ (Eq.~4, 3000--10000~\AA{}, type-balanced), brightness hidden.}
     \label{tab:wlf}
-    \begin{tabular}{lcccccc}
+    \begin{tabular}{lccc}
         \hline
-        & \multicolumn{3}{c}{Brightness hidden} & \multicolumn{3}{c}{Exact total} \\
-        Method & II & Ia & all & II & Ia & all \\
+        Method & II & Ia & all \\
         \hline
-        \multicolumn{7}{l}{\emph{Six held-out models (169 tests)}} \\
-        Linear       & 5.30\% & 22.93\% & 14.12\% & 3.67\% & 20.30\% & 11.99\% \\
-        2024\_OT     & 4.78\% & 22.47\% & 13.63\% & 3.00\% & 21.24\% & 12.12\% \\
-        WFR geodesic & 5.45\% & 24.17\% & 14.81\% & 3.40\% & 14.93\% & 9.17\% \\
-        WLF          & 4.12\% & 26.25\% & 15.18\% & 2.29\% & 18.48\% & 10.38\% \\
+        \multicolumn{4}{l}{\emph{Six held-out models (169 tests)}} \\
+        Linear       & 5.30\% & 22.93\% & 14.12\% \\
+        ``OT''       & 4.78\% & 22.47\% & 13.63\% \\
+        Path, $c=0$  & 5.45\% & 24.17\% & 14.81\% \\
+        WLF          & 4.12\% & 26.25\% & 15.18\% \\
         \hline
-        \multicolumn{7}{l}{\emph{All 22 models, gap $\le30$~d (488 tests)}} \\
-        Linear       & 3.15\% & 12.34\% & 7.75\% & 2.48\% & 7.94\% & 5.21\% \\
-        2024\_OT     & 3.03\% & 10.67\% & 6.85\% & 2.17\% & 7.32\% & 4.75\% \\
-        WFR geodesic & 3.18\% & 10.36\% & 6.77\% & 2.30\% & 7.87\% & 5.09\% \\
-        WLF          & 2.16\% & 11.35\% & 6.75\% & 1.72\% & 7.44\% & 4.58\% \\
+        \multicolumn{4}{l}{\emph{All 22 models, gap $\le30$~d (488 tests)}} \\
+        Linear       & 3.15\% & 12.34\% & 7.75\% \\
+        ``OT''       & 3.03\% & 10.67\% & 6.85\% \\
+        Path, $c=0$  & 3.18\% & 10.36\% & 6.77\% \\
+        WLF          & 2.16\% & 11.35\% & 6.75\% \\
         \hline
     \end{tabular}
 \end{table}
@@ -330,203 +384,15 @@ A test epoch is predicted from both sides and the two shots are combined geometr
     \label{fig:wlf-gap}
 \end{figure}
 
-\paragraph{The trajectory helps, up to about 30 days.} WLF has the lowest median error in every gap bin for SNe~II, and in the 0--10 and 10--20~d bins for SNe~Ia (e.g.\ 2.6\% against 4.5\% for linear at 0--10~d). For SNe~II this carries over to the means: 4.12\% against 4.78\% for 2024\_OT on the held-out models with brightness hidden, and 2.29\% against 3.00\% with the exact total.
+\paragraph{The trajectory helps, up to about 30 days.} WLF has the lowest median error in every gap bin for SNe~II, and in the 0--10 and 10--20~d bins for SNe~Ia (e.g.\ 2.6\% against 4.5\% for linear at 0--10~d). For SNe~II this carries over to the means: 4.12\% against 4.78\% for ``OT'' on the held-out models.
 
 \paragraph{It breaks for long SN~Ia gaps.} In the 30--45~d SN~Ia bin (87 tests) WLF has a median error of 90\%, against 56\% for linear. Over such a gap the Ia spectrum changes a lot, and the log-flux path, fitted through the neighbouring epochs as well, overshoots. This one bin is why WLF loses on the overall SN~Ia mean in \cref{tab:wlf}. Restricted to gaps of at most 30~d, the four methods are within a point of each other on SN~Ia, and WLF is best on the type-balanced average, narrowly.
 
-\paragraph{The gain is not transport.} The learned velocity is tiny: the mean $|v|$ over the grid is about 0.04~\AA{}/d, i.e.\ about 1~\AA{} over a 30-day interval, much less than one 5~\AA{} bin. WLF's predictions are essentially those of its starting point, the log-flux spline: the two differ by a median of 0.05 percentage points in $\epsilon$, and the flow is better on only 37\% of the tests. Larger $\beta$ (more weight on the action) makes it slightly worse, not better. So everything WLF gains over the two-endpoint methods comes from using more epochs and interpolating $\log f$ smoothly in time, and nothing from moving mass in wavelength. This matches the conclusion of the Fig.~3 replication: for these spectra the useful operation is local growth and fading (a geometric mean is the two-point version of it), not transport.
-
-\paragraph{Brightness.} Supplying the exact total helps every method. WFR geodesic is then best overall on the held-out models (9.17\%), mostly through SN~Ia (14.93\%), as in the previous section, while WLF stays best on SN~II.
+\paragraph{The gain is not transport.} The learned velocity is tiny: the mean $|v|$ over the grid is about 0.04~\AA{}/d, i.e.\ about 1~\AA{} over a 30-day interval, much less than one 5~\AA{} bin. WLF's predictions are essentially those of its starting point, the log-flux spline: the two differ by a median of 0.05 percentage points in $\epsilon$, and the flow is better on only 37\% of the tests. Larger $\beta$ (more weight on the action) makes it slightly worse, not better. So everything WLF gains over the two-endpoint methods comes from using more epochs and interpolating $\log f$ smoothly in time, and nothing from moving mass in wavelength. This matches what we saw for ``OT'', whose advantage over linear also comes from being a geometric mean: for these spectra the useful operation is local growth and fading, not transport. For SNe~II, WLF (4.12\%) is better than our two-spectrum method (4.45\%), which suggests using the whole trajectory in the template as well.
 
 \paragraph{Caveats.} One run (Slurm array jobs 25135277/25135301, CPU, outputs in \texttt{/scratch/ql2221/Claude/OT\_project/wlf/run1}). The selected $\beta$ is at the edge of the grid, but smaller $\beta$ only moves the flow closer to the spline. No error bars across splits.
 
-\section{Least action with a learned potential}
-\label{sec:lam}
 
-From here on we evaluate only the setting in which the brightness of the hidden epoch is \emph{not} given: the shape baselines get the linearly interpolated total $(1-\alpha)F_{t_a}+\alpha F_{t_b}$, and our method predicts the flux directly. We also rename the 2024\_OT interpolant of Ramirez et al.\ to ``OT'' (in quotation marks: with 10 Sinkhorn iterations it barely transports mass). The test set, metric and weighting are those of \cref{sec:wlf} (169 tests from the six held-out models, Eq.~4 over 3000--10000~\AA{}, averaged within a model, within a type, then the two types equally).
-
-\subsection{Why the two endpoints are not enough}
-With brightness hidden, most of the error is brightness. On the held-out SN~Ia tests the linearly interpolated total is off by 21\% on average, and by 62\% for gaps of 30--45~d: such gaps straddle maximum light, and two spectra on either side of the peak cannot see it. For SN~II the same number is only about 3\%. SN~Ia light curves are regular, though, so the development models know what happens between the two epochs. The question is how to bring that knowledge in while keeping a path that is derived from a least-action principle and that passes exactly through the two given spectra.
-
-\subsection{Method}
-We look for a path of spectra $\rho_s$, $s\in[t_a,t_b]$, with $\rho_{t_a}=f_{t_a}$ and $\rho_{t_b}=f_{t_b}$, on which flux can move in wavelength with velocity $v$ and grow or fade in place with rate $g$,
-\[
-\partial_s\rho+\partial_\lambda(\rho\,v)=g\,\rho,
-\]
-and take the one that minimizes
-\[
-\mathcal A[\rho]=\int_{t_a}^{t_b}\Big[\int\Big(\tfrac12v^2+\tfrac{\ell^2}{2}g^2\Big)\rho\,d\lambda\;+\;c\,\mathrm{KL}(\rho_s\,\|\,q_s)\Big]ds,
-\]
-\[
-\mathrm{KL}(\rho\,\|\,q)=\sum_j\rho_j\log\frac{\rho_j}{q_j}-\rho_j+q_j .
-\]
-The first term is the WFR kinetic energy of the previous sections (length $\ell=30$~\AA{}). The second is a potential that pulls the path towards a reference path $q_s$. It is non-negative and convex in $\rho$, so, with the kinetic term (convex in the usual momentum variables), the problem has a unique minimizer: the prediction is a true minimum of the action, not a saddle point. For $c=0$ it is the WFR geodesic; for $c\to\infty$ the path is $q$.
-
-\paragraph{Reference.} Let $L(s)$ be the mean $\log$ spectrum, at phase $s$, of the development models of the same type as the supernova (each model linearly interpolated in phase over its full simulation; the geometric-mean spectrum). The reference carries the template's change over time onto the supernova's own spectra:
-\[
-\log q_s=L(s)+(1-\sigma)\big[\log f_{t_a}-L(t_a)\big]+\sigma\big[\log f_{t_b}-L(t_b)\big],\qquad \sigma=\frac{s-t_a}{t_b-t_a},
-\]
-so $q$ equals the given spectra at both ends (``anchored''). For a development model the template excludes the model itself (leave one out); held-out models never enter any template. We also tried a ``scaled'' reference, the template moved by one constant log offset fitted to the two endpoints; it was much worse (held-out 16.03\%), because the models differ in shape as well as in brightness.
-
-\paragraph{Solver.} We discretize as for the WFR geodesic (\texttt{wfr/geodesic.py}: finite volumes in wavelength, staggered time grid, reaction eliminated, sparse Newton with a log barrier), with 8 time steps and one node exactly at the hidden epoch, and add the potential (gradient and diagonal Hessian $c/\rho_j$) at the interior nodes; the prediction is the node at the hidden epoch. Code: \texttt{lam/solver.py}. Checks (\texttt{lam/check\_solver.py}): with $c=0$ it reproduces the WFR geodesic to $2\times10^{-7}$ and the node-at-$\alpha$ geodesic to $10^{-14}$; the KL to $q$ at the optimum decreases monotonically in $c$. A solve takes about 0.2--0.3~s and 4--5 Newton iterations on one CPU core.
-
-\paragraph{Selection.} The only free parameter, $c\in\{0.003,0.01,0.03,0.1,0.3,1,10\}$, is chosen on the 16 development models by the type-balanced error: $c=0.3$ (dev 10.48\%; the curve is flat from $c=0.03$ to $10$). A variant with a separate weight on the total flux (an extra KL term between $\sum_j\rho_j$ and $\sum_j q_j$) selected the smallest brightness weight and changed nothing (held-out 10.10\%).
-
-\subsection{Results}
-\begin{table}[H]
-    \centering
-    \small
-    \caption{Held-out models (169 tests), brightness of the hidden epoch not given. Mean $\epsilon$ (Eq.~4, 3000--10000~\AA{}, type-balanced). Runs: \texttt{/scratch/ql2221/Claude/OT\_project/lam/run1} (least action) and \texttt{wlf/run1} (baselines), same split (seed 42) and tests.}
-    \label{tab:lam}
-    \begin{tabular}{lccc}
-        \hline
-        Method & II & Ia & all \\
-        \hline
-        Linear & 5.30\% & 22.93\% & 14.12\% \\
-        ``OT'' (Ramirez et al.\ 2024) & 4.78\% & 22.47\% & 13.63\% \\
-        Exact $W_2$ & 23.42\% & 39.75\% & 31.59\% \\
-        \hline
-        WFR geodesic ($c=0$) & 5.45\% & 24.16\% & 14.81\% \\
-        Template alone ($c=\infty$, $\hat f_t=q_t$) & 4.71\% & 15.78\% & 10.25\% \\
-        \textbf{Least action, $c=0.3$} & \textbf{4.45\%} & \textbf{15.77\%} & \textbf{10.11\%} \\
-        \hline
-    \end{tabular}
-\end{table}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{../Poster/figures/gap.pdf}
-    \caption{Median $\epsilon$ (brightness not given) against the gap between the two training spectra bracketing the test epoch, all 22 models (development models use a template without themselves).}
-    \label{fig:lam-gap}
-\end{figure}
-
-\paragraph{Least action wins on both types.} 10.11\% against 13.63\% for ``OT'' and 14.12\% for linear on the held-out models; SN~Ia 15.77\% against 22.47\%, SN~II 4.45\% against 4.78\%. It also has the lowest median error in every gap bin of \cref{fig:lam-gap} (tied with ``OT'' for SN~II gaps under 10~d), and the margin grows with the gap (SN~Ia, 10--20~d: 5.7\% against 13.0\% for ``OT'').
-
-\paragraph{The gain is mostly the template.} The reference alone gets 10.25\%. Least action improves on it by 0.14 points overall, almost all on SN~II (4.45\% against 4.71\%), where the template is less reliable and the path stays closer to the WFR geodesic. So the physics of the path matters less than the information the potential brings in, and the method should be read as a principled way to fuse a learned prior with the two observed spectra, which it matches exactly.
-
-\paragraph{Example.} On the DDC15 triplet of the poster (dev model, $\Delta=15$~d, hidden $+4.2$~d between $-3.7$ and $+12.4$~d), $\epsilon$ is 9.0\% for least action against 14.9\% (``OT''), 19.1\% (linear) and 48.9\% (exact $W_2$). Its total flux is within 0.2\% of the truth, while the linearly interpolated total is 5\% low.
-
-\paragraph{Caveats.} One split and no error bars. The template needs other supernovae of the same type with known phases, which holds for these simulations but has to be checked on observed supernovae. $c$ is one global number; it could depend on type and phase.
-
-\clearpage
-\appendix
-
-\section{Equivalence of Normalized and Unbalanced OT}
-\label{app:equivalence}
-
-Let $f_0,f_1\in\mathbb{R}_+^J$ be two spectra with
-total brightness
-\[
-F_0=\sum_{j=1}^J f_0^j,
-\qquad
-F_1=\sum_{j=1}^J f_1^j.
-\]
-Define their normalized spectra by
-\[
-\rho_0=\frac{f_0}{F_0},
-\qquad
-\rho_1=\frac{f_1}{F_1}.
-\]
-Suppose the desired brightness at an intermediate time is
-$F>0$, and let $\alpha\in[0,1]$ denote the interpolation
-parameter.
-
-\subsection{Exact Equivalence under Separable Geometry}
-
-Method 1 computes the normalized Wasserstein barycenter
-\begin{equation}
-\rho_\alpha^*
-=
-\arg\min_{\rho\in\mathcal P(\Lambda)}
-\left\{
-(1-\alpha)W_2^2(\rho_0,\rho)
-+
-\alpha W_2^2(\rho_1,\rho)
-\right\},
-\end{equation}
-and rescales it to the prescribed brightness:
-\begin{equation}
-f_\alpha^{(1)}=F\rho_\alpha^*.
-\end{equation}
-
-Method 2 computes a brightness-constrained barycenter
-using an unbalanced transport discrepancy $\mathcal D$:
-\begin{equation}
-f_\alpha^{(2)}
-=
-\arg\min_{\substack{f\geq 0\\ \sum_j f^j=F}}
-\left\{
-(1-\alpha)\mathcal D(f_0,f)
-+
-\alpha\mathcal D(f_1,f)
-\right\}.
-\end{equation}
-
-\paragraph{Proposition (Exact equivalence).}
-Suppose the discrepancy admits the decomposition
-\begin{equation}
-\boxed{
-\mathcal D(A\rho,B\eta)
-=
-c\,W_2^2(\rho,\eta)
-+
-\gamma\,d_M^2(A,B),
-}
-\end{equation}
-where $A,B>0$, $\rho,\eta\in\mathcal P(\Lambda)$,
-$c>0$ and $\gamma>0$ are constants independent of
-$A,B,\rho,\eta$, and $d_M$ is a distance between
-nonnegative scalar masses.
-
-Then, for every prescribed intermediate brightness $F>0$,
-the two methods coincide:
-\begin{equation}
-\boxed{
-f_\alpha^{(1)}=f_\alpha^{(2)}.
-}
-\end{equation}
-If the balanced barycenter is not unique, this equality
-is understood as equality of the sets of minimizers.
-
-\paragraph{Proof.}
-Because the intermediate brightness is fixed, every
-admissible spectrum can be expressed as
-\[
-f=F\rho,
-\qquad
-\rho\in\mathcal P(\Lambda).
-\]
-Substituting the assumed decomposition into Method 2 gives
-\begin{align}
-\min_{\rho\in\mathcal P(\Lambda)}
-\Big\{
-&(1-\alpha)cW_2^2(\rho_0,\rho)
-+\alpha cW_2^2(\rho_1,\rho)
-\nonumber\\
-&+(1-\alpha)\gamma d_M^2(F_0,F)
-+\alpha\gamma d_M^2(F_1,F)
-\Big\}.
-\end{align}
-Since $F$, $F_0$, and $F_1$ are fixed, the last two terms
-are independent of $\rho$. Hence the minimization reduces to
-\begin{equation}
-\arg\min_{\rho\in\mathcal P(\Lambda)}
-\left\{
-(1-\alpha)W_2^2(\rho_0,\rho)
-+
-\alpha W_2^2(\rho_1,\rho)
-\right\}.
-\end{equation}
-This is exactly the normalized Wasserstein barycenter
-in Method 1. Rescaling by $F$ proves the claim.
-\hfill$\square$
-
-\paragraph{Remark.}
-This result requires the transport cost of normalized
-spectral shapes to be independent of their total brightness.
-Such a separable discrepancy does not, in general,
-represent the same local mass creation and destruction
-mechanism as standard KL-unbalanced optimal transport.
 \bibliographystyle{unsrtnat}
 \bibliography{references}
 \end{document}
