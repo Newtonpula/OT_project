@@ -1,0 +1,97 @@
+{
+  "overall": {
+    "paper_hidden": 0.09682804051303012,
+    "wfr_hidden": 0.0965028358388512,
+    "paper_exact": 0.07258782776770525,
+    "wfr_exact": 0.07982810307087293,
+    "wfr_node_exact": 0.07973244620036782,
+    "wfr_constrained": 0.07971813938880157,
+    "shape_change_l1": 0.00015441164948053196
+  },
+  "by_type": {
+    "Ia": {
+      "paper_hidden": 0.14047177282594606,
+      "wfr_hidden": 0.1326230536035772,
+      "paper_exact": 0.10425183035825888,
+      "wfr_exact": 0.11228943166104195,
+      "wfr_node_exact": 0.11216617220526895,
+      "wfr_constrained": 0.11212743827470636,
+      "shape_change_l1": 0.0002515127352763162
+    },
+    "II": {
+      "paper_hidden": 0.053184308200114175,
+      "wfr_hidden": 0.060382618074125205,
+      "paper_exact": 0.040923825177151624,
+      "wfr_exact": 0.04736677448070392,
+      "wfr_node_exact": 0.04729872019546669,
+      "wfr_constrained": 0.04730884050289676,
+      "shape_change_l1": 5.7310563684747715e-05
+    }
+  },
+  "by_model": {
+    "DDC10": {
+      "paper_hidden": 0.1635004509436487,
+      "wfr_hidden": 0.14987814009757558,
+      "paper_exact": 0.13364782296133496,
+      "wfr_exact": 0.13275985657074232,
+      "wfr_node_exact": 0.13269188406518437,
+      "wfr_constrained": 0.13264342241119276,
+      "shape_change_l1": 0.0003062855446789054
+    },
+    "DDC25": {
+      "paper_hidden": 0.11132846399464785,
+      "wfr_hidden": 0.10876832511740979,
+      "paper_exact": 0.07784797428071896,
+      "wfr_exact": 0.0838612855516316,
+      "wfr_node_exact": 0.08378309980032501,
+      "wfr_constrained": 0.08379827055380724,
+      "shape_change_l1": 0.00017803457366433545
+    },
+    "PDDEL1": {
+      "paper_hidden": 0.17153262668797503,
+      "wfr_hidden": 0.14375254854504277,
+      "paper_exact": 0.10368295021866661,
+      "wfr_exact": 0.10967492484433959,
+      "wfr_node_exact": 0.1095447492105043,
+      "wfr_constrained": 0.10941533182817927,
+      "shape_change_l1": 0.00040053463893486576
+    },
+    "PDDEL11": {
+      "paper_hidden": 0.1155255496775127,
+      "wfr_hidden": 0.12809320065428073,
+      "paper_exact": 0.10182857397231504,
+      "wfr_exact": 0.12286165967745426,
+      "wfr_node_exact": 0.12264495574506205,
+      "wfr_constrained": 0.1226527283056462,
+      "shape_change_l1": 0.00012119618382715815
+    },
+    "m15mlt3": {
+      "paper_hidden": 0.0494505973245444,
+      "wfr_hidden": 0.05767061311867624,
+      "paper_exact": 0.04149589178959028,
+      "wfr_exact": 0.05010494302827704,
+      "wfr_node_exact": 0.05000206318938069,
+      "wfr_constrained": 0.05002378066046814,
+      "shape_change_l1": 2.074718472041609e-05
+    },
+    "m15z2m3": {
+      "paper_hidden": 0.056918019075683945,
+      "wfr_hidden": 0.06309462302957418,
+      "paper_exact": 0.040351758564712965,
+      "wfr_exact": 0.044628605933130804,
+      "wfr_node_exact": 0.044595377201552676,
+      "wfr_constrained": 0.04459390034532537,
+      "shape_change_l1": 9.387394264907935e-05
+    }
+  },
+  "n": 258,
+  "metric": "Eq. 4, mean absolute relative residual per wavelength bin, 3000-10000 A",
+  "weighting": "mean per model, then per type, then Ia/II average",
+  "calibration": "exact hidden total (wfr_node_exact: rescale after; wfr_constrained: constraint)",
+  "length_angstrom": 30.0,
+  "steps": 8,
+  "split_seed": 42,
+  "dataset": "/scratch/ql2221/CodeX/SuperNova/outputs/figure3-25002397-LXnIm2/data/processed/model_spectra_ot.h5",
+  "reference": "results/figure3-paired",
+  "slurm_job": "25222698"
+}

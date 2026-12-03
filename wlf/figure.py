@@ -1,4 +1,4 @@
-"""Writeup table and figure for the trajectory benchmark: linear, 2024_OT, WFR geodesic and WLF only.
+"""Writeup table and figure for the trajectory benchmark: linear, "OT" (2024 paper), our path with c=0 (WFR geodesic) and WLF only.
 
     python wlf/figure.py RUN_DIR [OUT_DIR]
 
@@ -29,7 +29,7 @@ def main():
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parent / "outputs"
     out.mkdir(parents=True, exist_ok=True)
     best = json.loads((run / "summary.json").read_text())["selected"]
-    names = {"linear": "linear", "paper_ot": "2024_OT", "wfr_geodesic": "WFR geodesic", best: "WLF"}
+    names = {"linear": "linear", "paper_ot": "\"OT\"", "wfr_geodesic": "path, c=0", best: "WLF"}
     df = pd.concat([pd.read_csv(f) for f in sorted(run.glob("*_d*.csv")) if not f.name.startswith("table")],
                    ignore_index=True)
     df = df[df.method.isin(names)].replace({"method": names})
@@ -46,7 +46,7 @@ def main():
     print("\n".join(lines))
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), constrained_layout=True)
-    style = {"linear": "C0", "2024_OT": "C2", "WFR geodesic": "C4", "WLF": "C3"}
+    style = {"linear": "C0", "\"OT\"": "C2", "path, c=0": "C4", "WLF": "C3"}
     for ax, kind in zip(axes, ("Ia", "II")):
         m = med.loc[kind]
         x = [f"{iv.left}-{iv.right}" for iv in m.index]
