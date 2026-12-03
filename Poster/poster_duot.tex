@@ -1,0 +1,212 @@
+% Poster for L2MD (Fall 2026), duot method: unbalanced OT with the brightness imposed at the hidden time.
+% 48 x 36 in landscape, three columns.  (The least-action poster is poster.tex.)
+% Build:   tectonic poster_duot.tex
+% Figures: python Poster/make_duot_figures.py   (duot_rule, duot_example, duot_when)
+% Numbers: python Poster/duot_numbers.py        (-> figures/duot_numbers.json)
+%   from /scratch/ql2221/Claude/OT_project/duot/e1/scores.csv (E1) and duot/e2/dev160_doppler.csv (E2).
+%   Setting: brightness of the hidden spectrum GIVEN to every method; Eq. 4, 3000-10000 A, type-balanced.
+\documentclass[final]{beamer}
+\usepackage[size=custom,width=121.92,height=91.44,scale=1.25]{beamerposter} % 48 x 36 in
+\usepackage{amsmath,amssymb,mathtools,booktabs,graphicx}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{exscale}  % large operators (sums, integrals) scale with the poster font
+\usepackage{xcolor}
+
+% ---------- colours (edit here) ----------
+\definecolor{ink}{HTML}{191919}
+\definecolor{muted}{HTML}{666666}
+\definecolor{accent}{HTML}{1F4E8C}   % title bar, block titles
+\definecolor{soft}{HTML}{EEF3FA}     % alert-block background
+\definecolor{cIa}{HTML}{257DE0}
+\definecolor{cII}{HTML}{F47230}
+\definecolor{cLin}{HTML}{8A8A8A}      % linear
+\definecolor{cOT}{HTML}{257DE0}       % "OT" (Ramirez et al. 2024)
+\definecolor{cGeo}{HTML}{1BAF7A}      % geometric mean
+\definecolor{cUs}{HTML}{6A4CE2}       % ours
+
+% ---------- minimal theme ----------
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=accent}
+\setbeamerfont{block title}{size=\Large,series=\bfseries}
+\setbeamercolor{block title}{fg=white,bg=accent}
+\setbeamercolor{block body}{fg=ink,bg=white}
+\setbeamercolor{block title alerted}{fg=white,bg=cUs}
+\setbeamercolor{block body alerted}{fg=ink,bg=soft}
+\setbeamertemplate{block begin}{%
+  \vskip0.6ex
+  \begin{beamercolorbox}[wd=\linewidth,leftskip=0.8ex,ht=3.2ex,dp=1.4ex,rounded=false]{block title}
+    \usebeamerfont*{block title}\insertblocktitle
+  \end{beamercolorbox}\vskip0.6ex
+  \usebeamerfont{block body}\begin{beamercolorbox}[wd=\linewidth,leftskip=0.8ex,rightskip=0.8ex,vmode]{block body}}
+\setbeamertemplate{block end}{\end{beamercolorbox}\vskip1.6ex}
+\setbeamertemplate{block alerted begin}{%
+  \vskip0.6ex
+  \begin{beamercolorbox}[wd=\linewidth,leftskip=0.8ex,ht=3.2ex,dp=1.4ex]{block title alerted}
+    \usebeamerfont*{block title}\insertblocktitle
+  \end{beamercolorbox}
+  \usebeamerfont{block body}\begin{beamercolorbox}[wd=\linewidth,leftskip=0.8ex,rightskip=0.8ex,vmode]{block body alerted}\vskip0.5ex}
+\setbeamertemplate{block alerted end}{\vskip0.5ex\end{beamercolorbox}\vskip1.6ex}
+\setbeamertemplate{itemize items}{\textcolor{accent}{$\bullet$}}
+\setlength{\leftmargini}{1.2em}
+
+\newcommand{\meth}[2]{\textcolor{#1}{\textbf{#2}}}
+\newcommand{\rulebox}[1]{\begin{center}\setlength{\fboxsep}{10pt}\fcolorbox{cUs}{white}{\parbox{0.9\linewidth}{\centering #1}}\end{center}}
+
+\begin{document}
+\begin{frame}[t]
+
+% ================= TITLE BAR =================
+\begin{beamercolorbox}[wd=\paperwidth,center]{block title}
+  \vskip2.5ex
+  {\fontsize{60}{72}\selectfont\bfseries Interpolating Supernova Spectra with Unbalanced Optimal Transport,\\[0.6ex] with the Known Brightness Imposed at the Hidden Time}\\[1.8ex]
+  {\LARGE Yixiao \quad Sara \quad Qi \qquad $\cdot$ \qquad Learning to Match Distributions, NYU, Fall 2026 \qquad $\cdot$ \qquad \texttt{github.com/QiLiu6/OT\_project}}
+  \vskip2.5ex
+\end{beamercolorbox}
+
+\vskip2ex
+\begin{columns}[t,totalwidth=\paperwidth]
+\begin{column}{0.015\paperwidth}\end{column}
+
+% ================= COLUMN 1: SUPERNOVAE, DATA, TASK, "OT" =================
+\begin{column}{0.3133\paperwidth}
+
+\begin{block}{1. Supernovae}
+A \textbf{supernova} is the explosion of a star. \textcolor{cIa}{\textbf{Type Ia}} (exploding white dwarfs) measure cosmic distances; \textcolor{cII}{\textbf{Type II}} (collapsing massive stars) stay bright on a $\sim$100-day plateau. Its \textbf{spectrum} $f_t(\lambda)$ (flux per wavelength) changes in \textbf{shape} (the continuum reddens, lines deepen and drift) and in \textbf{brightness} $F_t=\sum_j f_t^j$ (it rises, then fades). A spectrum is therefore \textbf{not a probability distribution}: its total mass changes with time.
+\begin{center}\includegraphics[width=0.6\linewidth]{figures/supernova.pdf}\end{center}
+\end{block}
+
+\begin{block}{2. Data}
+CMFGEN simulations (Dessart et al.\ 2013, 2014), as in Ramirez et al.\ (2024): noiseless, so every hidden spectrum has a ground truth. $J=1400$ bins of 5\,\AA{} on 3000--10000\,\AA.
+\begin{center}
+\setlength{\tabcolsep}{12pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textcolor{cIa}{\textbf{SN Ia}} & \textcolor{cII}{\textbf{SN II}} \\
+\midrule
+models & 16 & 6 \\
+phases used$^*$ & $-5$ to $30$ d & $-120$ to $0$ d\\
+spectra per model / total & 12--14 / 199 & 20--27 / 138\\
+median spacing & 2.7 d & 4.6 d\\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small $^*$Phase 0 = peak (Ia), end of plateau (II); the window of Ramirez et al.\ (2024), Fig.~3.}
+\end{block}
+
+\begin{block}{3. Task: a hidden spectrum, brightness known}
+\textbf{Given} two spectra $f_{t_a}$, $f_{t_b}$ and the \textbf{brightness} $F_t$ at a time $t_a<t<t_b$; \textbf{predict} the spectrum $f_t$. Write $\alpha=\frac{t-t_a}{t_b-t_a}$.
+
+\vskip0.6ex
+\textbf{Why known?} Photometry (brightness in broad filters) is taken every night or two; spectra are rare.
+
+\vskip0.6ex
+\textbf{Test} (Ramirez et al.\ 2024, Fig.~3). Hide every spectrum that has two neighbours with $\alpha\in[0.45,0.55]$ and $t_b-t_a\le45$ d: \textbf{1102 triplets} (644 Ia, 458 II). \textbf{6 held-out models} (DDC10, DDC25, PDDEL1, PDDEL11; m15mlt3, m15z2m3): 258 triplets. The other 16 models are for development. Every method is given the true $F_t$.
+
+\vskip0.6ex
+\textbf{Error} (their Eq.~4): mean relative error per bin,
+\[
+\epsilon=\frac1J\sum_{j=1}^J\frac{|\hat f^j_t-f^j_t|}{f^j_t}\quad(3000\text{--}10000\,\text{\AA}),
+\]
+averaged over triplets of a model, models of a type, then Ia and II equally.
+\end{block}
+
+\begin{block}{4. What the 2024 ``OT'' method does}
+Ramirez et al.\ (2024): \textbf{normalize} both spectra to sum 1, take the entropic $W_2$ barycenter with weights $(1-\alpha,\alpha)$ (10 Sinkhorn iterations, reg $5\times10^{-7}$), \textbf{multiply by $F_t$}.
+\begin{itemize}
+  \item \textbf{Balanced.} The brightness is removed, then put back by hand; the interpolation never sees it.
+  \item \textbf{It barely transports} ($\sim$10\,\AA). The result is $\approx$ the bin-wise \meth{cGeo}{geometric mean} $f_{t_a}^{1-\alpha}f_{t_b}^{\alpha}$, rescaled. Run to convergence, 1-D $W_2$ averages quantiles and drags every line by 100--200\,\AA{} as the continuum reddens: far worse than linear.
+\end{itemize}
+\end{block}
+
+\end{column}
+\begin{column}{0.015\paperwidth}\end{column}
+
+% ================= COLUMN 2: OUR METHOD =================
+\begin{column}{0.3133\paperwidth}
+
+
+
+\begin{alertblock}{5. Ours: unbalanced path, brightness imposed}
+\textbf{Path.} A path of spectra $\rho_s$, $s\in[0,1]$, from $\rho_0=f_{t_a}$ to $\rho_1=f_{t_b}$. Flux can \textbf{grow or fade} in place (log-rate $g$) and \textbf{move} in wavelength (velocity $v$):
+\[
+\partial_s\rho+\partial_\lambda(\rho\,v)=g\,\rho .
+\]
+\textbf{Action} (unbalanced OT, measured in magnitudes):
+\[
+\mathcal A=\int_0^1\Big[\sum_{\text{bins}}\tfrac12\,g^2+\sum_{\text{faces}}\tfrac12\big(v/\ell\big)^2\Big]\,ds ,
+\]
+growth costs the change in \emph{magnitudes}, motion the Doppler velocity (km/s) over a scale $\ell$. No flux weights: unchanged if $\rho\to c\rho$, every bin counts alike, as in $\epsilon$.
+
+\textbf{Brightness as a constraint at the hidden time:}
+\[
+\min\ \mathcal A\quad\text{s.t.}\quad \rho_0=f_{t_a},\ \ \rho_1=f_{t_b},\ \ \textstyle\sum_j\rho^j_\alpha=F_t ,\qquad \hat f_t=\rho_\alpha .
+\]
+\begin{itemize}
+  \item \textbf{No constraint, no motion}: $\log\rho_s$ is linear, the path is the \meth{cGeo}{geometric mean}, i.e.\ what ``OT'' effectively computes.
+  \item \textbf{With the constraint} (no motion), only the values $z_j=\log\rho^j_\alpha$ are free: $\min_z\sum_j(z_j-\hat z_j)^2$ s.t.\ $\sum_je^{z_j}=F_t$, with $\hat z$ the log geometric mean. Lagrange: $z_j-\hat z_j=\lambda\,e^{z_j}$, so $z_j=\hat z_j-W_0(-\lambda e^{\hat z_j})$ (Lambert $W$), one scalar $\lambda$ found by a 1-D root search. \textbf{Closed form, no parameter to fit, milliseconds per spectrum.}
+\end{itemize}
+\rulebox{\large\textbf{The rule:} each bin's change in log flux $\propto$ its flux.\\ Extra light goes into the bright lines; faint regions barely change.}
+\begin{center}\includegraphics[width=0.85\linewidth]{figures/duot_rule.pdf}\end{center}
+Rescaling afterwards (``OT'') changes every bin by the same factor. So does imposing the constraint in the usual Fisher--Rao ($\sqrt\rho$) or KL geometry: only in magnitudes does the constraint change the \emph{shape}.
+
+\vskip1ex
+\textbf{Example} (held-out SN Ia; chosen by rule, the median gain among the triplets whose brightness is $>$10\% above the geometric mean's). Error: \meth{cOT}{``OT''} 15.7\%, \meth{cUs}{ours} 13.5\%.
+\begin{center}\includegraphics[width=0.97\linewidth]{figures/duot_example.pdf}\end{center}
+\end{alertblock}
+
+\end{column}
+\begin{column}{0.015\paperwidth}\end{column}
+
+% ================= COLUMN 3: RESULTS =================
+\begin{column}{0.3133\paperwidth}
+
+\begin{block}{6. Results (brightness given to all)}
+Mean $\epsilon$ (\%, Eq.~4, 3000--10000\,\AA, Ia and II equally), 6 held-out models, 253 triplets (98 II, 155 Ia; 5 with no solution for our constraint left out for all methods, \S8).
+\begin{center}
+\setlength{\tabcolsep}{16pt}\renewcommand{\arraystretch}{1.35}\large
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Method & \textcolor{cII}{II} & \textcolor{cIa}{Ia} & all \\
+\midrule
+\meth{cLin}{Linear}, rescaled          & 4.72 & 11.50 & 8.11 \\
+\meth{cOT}{``OT''} (2024), rescaled    & 3.82 & 10.36 & 7.09 \\
+\meth{cGeo}{Geometric mean}, rescaled  & \textbf{3.61} & 10.35 & 6.98 \\
+\meth{cUs}{Ours}                       & 3.78 & \textbf{9.74} & \textbf{6.76} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Development (838 triplets): ours 7.89, geometric 8.23, ``OT'' 8.30, linear 10.81. Ours beats ``OT'' on \textbf{63\%} of held-out triplets, the geometric mean on 43\%.
+
+\vskip1ex
+\textbf{When does it help?} Gain over ``OT'' against $r=\log\big(F_t/\textstyle\sum_j(\text{geom.\ mean})_j\big)$, how much brighter the supernova is than the geometric mean (median, quartiles, count; all 22 models):
+\begin{center}\includegraphics[width=0.9\linewidth]{figures/duot_when.pdf}\end{center}
+SN Ia $>$10\% brighter than the geometric mean (near maximum light): ours wins on 79\%, by 2.2 points (median). When fainter, or for bright SN II, the rule is wrong and ours loses.
+\end{block}
+
+\begin{block}{7. Does moving flux help?}
+With motion ($\ell>0$), solved numerically (8 time steps, L-BFGS) on 159 random development triplets. Mean $\epsilon$ (II / Ia / all): no motion 4.68 / 12.08 / 8.38; $\ell=30$, 100, 300 km/s \emph{identical}; $\ell=1000$ km/s worse, 4.72 / 12.24 / 8.48.
+\textbf{No.} Growth in place explains the change; with large $\ell$, moving flux imitates reddening and errors grow.
+\end{block}
+
+\begin{alertblock}{Takeaways}
+\begin{itemize}\setlength{\itemsep}{0.5ex}
+  \item The 2024 ``OT'' is, in effect, a \textbf{geometric mean}: the no-motion, no-constraint case of our action.
+  \item \textbf{Imposing the known brightness on the path}, in magnitudes, beats rescaling: 6.76\% vs.\ 7.09\% (``OT''), all from SN Ia (9.74 vs.\ 10.36).
+  \item Moving flux in wavelength adds nothing.
+\end{itemize}
+\end{alertblock}
+
+\begin{block}{8. Limitations and next steps}
+SN II slightly worse than the geometric mean (3.78 vs.\ 3.61). No solution for 11 of 1102 triplets (10 II; target too bright for the rule). One split, no error bars, noiseless simulations. \textbf{Next:} growth cost $\tfrac12g^2\rho^{2q}$ between magnitudes ($q\to0$) and Fisher--Rao ($q=\tfrac12$, rescaling), $q$ chosen on development; then the 141 observed supernovae.
+\end{block}
+
+{\footnotesize \textbf{References.} Ramirez et al., A\&A 2024 (arXiv:2409.10701) \quad Dessart et al., MNRAS 2013, 2014 \quad Chizat et al., Found.\ Comput.\ Math.\ 2018 (unbalanced OT)}
+
+\end{column}
+\begin{column}{0.015\paperwidth}\end{column}
+\end{columns}
+
+\end{frame}
+\end{document}
