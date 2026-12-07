@@ -1,0 +1,11 @@
+# Python >= 3.11 (tested with 3.13). NumPy 2 is needed by the data pipeline (np.trapezoid).
+numpy>=2.0
+scipy>=1.11
+h5py>=3.9
+matplotlib>=3.8
+pandas>=2.0
+requests>=2.31
+astropy>=6.0
+extinction>=0.4.6
+POT>=0.9
+pytest>=7
