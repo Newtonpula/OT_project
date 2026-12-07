@@ -1,0 +1,18 @@
+{
+ "delta": 9.225481372703404e-06,
+ "delta_kms": 2.7657297369559672,
+ "delta0": 0.01640548357277608,
+ "delta0_kms": 4918.240244961162,
+ "version": "v2",
+ "K_fit": 8,
+ "K": 16,
+ "n_dev_tests": 844,
+ "dev_error_K_fit": {
+  "II": 7.689,
+  "Ia": 11.824,
+  "all": 9.756
+ },
+ "at_grid_edge": true,
+ "not_converged_at_delta": 0,
+ "metric": "Eq. 4 (%), 3000-10000 A, type-balanced, brightness given"
+}

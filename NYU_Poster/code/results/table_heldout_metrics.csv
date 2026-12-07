@@ -1,0 +1,6 @@
+,Relative (Eq. 4),Relative (Eq. 4),Relative (Eq. 4),Absolute,Absolute,Absolute
+type,II,Ia,all,II,Ia,all
+"Linear, rescaled",4.96,11.58,8.27,3.25,8.73,5.99
+"``OT'' (2024), rescaled",4.09,10.43,7.26,2.99,8.04,5.51
+"Geometric mean, rescaled",3.89,10.42,7.15,2.91,8.04,5.47
+Ours,4.61,10.49,7.55,3.15,9.06,6.11

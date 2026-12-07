@@ -1,0 +1,128 @@
+{
+ "tests": 1102,
+ "feasible": 1091,
+ "infeasible": {
+  "dev_II": 6,
+  "held_II": 4,
+  "held_Ia": 1
+ },
+ "heldout": {
+  "n": {
+   "II": 98,
+   "Ia": 155
+  },
+  "models": 6,
+  "table": {
+   "log_constrained": {
+    "II": 3.78,
+    "Ia": 9.74,
+    "all": 6.76
+   },
+   "geometric": {
+    "II": 3.61,
+    "Ia": 10.35,
+    "all": 6.98
+   },
+   "paper_ot": {
+    "II": 3.82,
+    "Ia": 10.36,
+    "all": 7.09
+   },
+   "sqrt": {
+    "II": 4.14,
+    "Ia": 10.86,
+    "all": 7.5
+   },
+   "linear": {
+    "II": 4.72,
+    "Ia": 11.5,
+    "all": 8.11
+   }
+  },
+  "wins_vs_geometric": 0.4308300395256917,
+  "wins_vs_ot": 0.6324110671936759
+ },
+ "dev": {
+  "n": {
+   "II": 350,
+   "Ia": 488
+  },
+  "models": 16,
+  "table": {
+   "log_constrained": {
+    "II": 5.0,
+    "Ia": 10.79,
+    "all": 7.89
+   },
+   "geometric": {
+    "II": 4.76,
+    "Ia": 11.7,
+    "all": 8.23
+   },
+   "paper_ot": {
+    "II": 4.9,
+    "Ia": 11.7,
+    "all": 8.3
+   },
+   "sqrt": {
+    "II": 6.75,
+    "Ia": 12.2,
+    "all": 9.48
+   },
+   "linear": {
+    "II": 8.77,
+    "Ia": 12.85,
+    "all": 10.81
+   }
+  },
+  "wins_vs_geometric": 0.41766109785202865,
+  "wins_vs_ot": 0.5859188544152745
+ },
+ "all": {
+  "n": {
+   "II": 448,
+   "Ia": 643
+  },
+  "models": 22,
+  "table": {
+   "log_constrained": {
+    "II": 4.59,
+    "Ia": 10.53,
+    "all": 7.56
+   },
+   "geometric": {
+    "II": 4.38,
+    "Ia": 11.36,
+    "all": 7.87
+   },
+   "paper_ot": {
+    "II": 4.54,
+    "Ia": 11.37,
+    "all": 7.95
+   },
+   "sqrt": {
+    "II": 5.88,
+    "Ia": 11.87,
+    "all": 8.87
+   },
+   "linear": {
+    "II": 7.42,
+    "Ia": 12.51,
+    "all": 9.97
+   }
+  },
+  "wins_vs_geometric": 0.42071494042163154,
+  "wins_vs_ot": 0.5967002749770852
+ },
+ "wins_vs_ot_by_gap": {
+  "II (0, 10]": 0.724,
+  "II (10, 20]": 0.698,
+  "II (20, 30]": 0.543,
+  "II (30, 45]": 0.397,
+  "Ia (0, 10]": 0.603,
+  "Ia (10, 20]": 0.634,
+  "Ia (20, 30]": 0.629,
+  "Ia (30, 45]": 0.571
+ },
+ "e2_file": "/scratch/ql2221/Claude/OT_project/duot/e2/dev160_doppler.csv"
+}

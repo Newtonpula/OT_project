@@ -1,0 +1,220 @@
+% Unofficial New York University Poster Template
+% a fork of https://github.com/anishathalye/gemini
+% also refer to https://github.com/k4rtik/uchicago-poster
+
+
+
+\documentclass[final]{beamer}
+
+% ====================
+% Packages
+% ====================
+
+\usepackage[T1]{fontenc}
+ \usepackage[utf8]{luainputenc}
+\usepackage{lmodern}
+\usepackage[size=custom,width=121.92,height=91.44,scale=1.25]{beamerposter} % 48 x 36 in
+\usetheme{gemini}
+\usecolortheme{cam}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.14}
+\usepackage{anyfontsize}
+
+% ====================
+% Lengths
+% ====================
+
+% If you have N columns, choose \sepwidth and \colwidth such that
+% (N+1)*\sepwidth + N*\colwidth = \paperwidth
+\newlength{\sepwidth}
+\newlength{\colwidth}
+\setlength{\sepwidth}{0.023\paperwidth}
+\setlength{\colwidth}{0.3\paperwidth}
+
+\newcommand{\separatorcolumn}{\begin{column}{\sepwidth}\end{column}}
+
+% ====================
+% Title
+% ====================
+
+\title{Interpolating Supernova Spectra with Physically Informed Optimal Transport}
+
+\author{Yixiao Feng, Sara Vargas, Qi Liu}
+
+\institute{L2MD Fall 2026 \qquad \href{https://github.com/Newtonpula/OT_project}{Github : Newtonpula/OT\_project} }
+
+\footercontent{ Contibutions: Yixiao Feng - Data and literature review, Qi Liu - Methodology , Sara Vargas - Model evaluation and visualization }
+
+ \logoleft{\includegraphics[height=5cm]{logos/nyu_long_white.png}}
+% Right: funding agencies and other affilations 
+%\logoright{\includegraphics[height=7cm]{logos/NSF.eps}}
+
+\begin{document}
+
+\begin{frame}[t]
+\begin{columns}[t]
+\separatorcolumn
+
+\begin{column}{\colwidth}
+
+  \begin{block}{Supernovae}
+    A \textbf{supernova} is the explosion of a star. 
+     \begin{itemize}
+         \item \textbf{Type Ia}: exploding white dwarfs
+         \item \textbf{Type II}: collapsing massive stars
+           \item The spectrum $f_t(\lambda): \mathbb{R}^+ \times \mathbb{R}^+ \to \mathbb{R}^+$ is the intensity of the signal with wavelength $\lambda$ captured by telescope at time $t$.
+           \item The brightness is defined as $F_t= \int f_t(\lambda) d\lambda$
+   \end{itemize}
+
+   \begin{figure}
+    \begin{center}\includegraphics[width=0.7\linewidth]{figures/supernova.pdf}
+   
+    \caption{Spectra at selected phases for one Type Ia and one Type II model}
+     \label{fig:spectral-evolution}
+    \end{center}
+
+    \end{figure}
+  \end{block}
+
+  \begin{block}{Task }
+Given two spectra $f_a$,  $f_b$ and brightness $F_t$ at time $a < t < b$, predict the spectrum $\hat{f}_t$ to best approximate $f_t$. \\
+\textbf{Why is brightness known? }Brightness measurements are more temporally dense than spectrometry. \\
+\textbf{Procedure:} The training-testing data split and error metric, used for evaluation of reconstruction quality follow the procedure from (Ramirez et al. 2024). 
+
+     
+     
+  \begin{figure}
+    \begin{center}\includegraphics[width=0.7\linewidth]{NYU_Poster/figures/triplet.png}
+\caption{Interpolation task example for held-out example}
+    \label{fig:interpolation-task}
+    
+
+    \end{center}
+
+    \end{figure}
+  \end{block}
+
+\begin{block}{Data}
+CMFGEN simulations (Dessart et al.\ 2013, 2014), as in Ramirez et al.\ (2024). $J=1400$ bins of 5\,\AA{} on 3000--10000\,\AA.
+\begin{center}
+\setlength{\tabcolsep}{12pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textbf{SN Ia} & \textbf{SN II} \\
+\midrule
+models & 16 & 6 \\
+Time range$^*$ & $-5$ to $30$ d & $-120$ to $0$ d\\
+spectra per model / total & 12--14 / 199 & 20--27 / 138\\
+Time spacing (measurement frequency) & 2.7 d & 4.6 d\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{block}
+\end{column}
+
+\separatorcolumn
+
+\begin{column}{\colwidth}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{NYU_Poster/figures/before_and_AFter.png}
+\end{figure}
+  \begin{block}{Methodology}
+
+    \begin{itemize}
+        \item Previously, (Ramirez et al. 2024), on a high level, considered first normalizing both spectra: 
+            \begin{equation*}
+                \tilde{f}_a (\lambda)= \frac{f_a (\lambda)}{F_a} \qquad \tilde{f}_b (\lambda)= \frac{f_b (\lambda)}{F_b}
+            \end{equation*}
+            Then compute their W2 barycenter with weight $\alpha = \frac{t-a}{b-a}$, and rescale the resulting spectrum, $\tilde{f}_t(\lambda)$ by: 
+            \begin{equation*}
+                \hat{f}_t(\lambda) = F_t \tilde{f}_t(\lambda)
+            \end{equation*}
+        \item However, they solve the W2 barycenter problem with Sinkhorn iterations, but they do not let it converge (truncated after 10 iterations) which is effectively doing geometric averaging. Thus, we term their method "OT".
+    \end{itemize}
+    Our approach: Physically Informed Optimal Transport (PIOT)
+    
+    \begin{itemize}
+        \item Characterize the evolution of the spectrum via a least action principle with the unbalanced continuity equation as a constraint: 
+        \begin{equation}
+            \partial_s f_s(\lambda) + \partial_\lambda \big(v_s(\lambda)f_s(\lambda)\big) = g_s(\lambda) f_s(\lambda), \quad f_0 = f_a, \quad f_1 = f_b
+        \end{equation}
+        \item Motivated by the Doppler approximation, $\Delta x \approx \frac{\Delta\lambda}{\lambda}$  We introduce the change of variable $x=\log(\lambda/\lambda_0), \rho_s(x) = \lambda(x)f_s(\lambda(x))$ and equation (1) becomes:
+    \begin{equation}
+    \partial_s\rho_s(x)+\partial_x(w_s(x)\rho_s(x))=g_s(x)\rho_t(x), \quad \omega_s(x) = \frac{v_s(\lambda(x))}{\lambda(x)}
+    \end{equation}
+        \item We define the physically informed action to be:
+        \begin{equation}
+            \mathcal{A} [\rho_s(x) , \omega_s(x), g_s(x)] = \int_0^1 \Big(\omega_s^2(x) + \delta^2 |g_s(x) - g_{phys}(x)|^2\Big)\rho_s(x) ~dx ~ds
+        \end{equation}
+        \item Where $g_{phys}(x)$ is given by black body radiation, and the WFR coefficient $\delta = \frac{\sigma_\omega}{\sigma_g}$ measures the cost of transporting across wavelengths relative to the cost of creating/destroying mass within a wavelength. In addition, we have the brightness constraint for some $t\in[0,1]$. 
+        \item In full generality, we are completing the interpolation task by solving:
+        \begin{align}
+            \hat{\rho}_s(\lambda) = \arg \min_{\rho_s(x) \in D} &\mathcal{A} [\rho_s(x) , \omega_s(x), g_s(x)] \\
+            D = \Big\{\Big(\rho_s(x) , \omega_s(x), g_s(x)\Big) &\Big| ~\text{eq(2) holds and} \int \rho_t dx = F_t\Big\}
+        \end{align}
+    \end{itemize}
+    In the following section, arithmetic and geometric mean are both interpolations of each wavelength. "OT" is the method explained here. Exact $W_2$ OT is "OT" with Sinkhorn iterations running till convergence. PIOT v1 is done exactly as described in the methodology section. PIOT v2 is v1 but with equation (3) modified by only weighting $\omega$ by $\rho$ but not $g$. Ironically, the version of our method that performs the best is also technically not OT.
+  \end{block}
+\end{column}
+
+\separatorcolumn
+
+\begin{column}{\colwidth}
+
+ \begin{exampleblock}{Results}
+
+\begin{center}
+Mean relative spectral residual, 6 held-out models (98 II, 155 Ia).
+\setlength{\tabcolsep}{16pt}\renewcommand{\arraystretch}{1.35}\large
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+
+Method & SN II & SN Ia & Overall \\
+\midrule
+Arithmetic mean                      & 4.96 & 11.58 & 8.27 \\
+"OT" (Ramirez et al.)   & 4.09 & 10.43 & 7.26 \\
+Exact $W_2$ OT                & 26.34 & 34.51 & 30.42 \\
+Geometric mean              & \textbf{3.89} & 10.42 & 7.15 \\
+PIOT v1 (weighted growth)   & 4.61 & 10.49 & 7.55 \\
+PIOT v2 (unweighted growth) & 4.30 & \textbf{9.98} & \textbf{7.14} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{exampleblock}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{NYU_Poster/figures/piot-side-by-side.png}
+    \caption{Reconstruction of held-out Type Ia DDC10 spectrum.  }
+    \label{fig:ddc10-interpolation}
+\end{figure}
+
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{NYU_Poster/figures/error.png}
+    \caption{Absolute relative error by wavelength for held-out example.  }
+    \label{fig:ddc10-interpolation}
+\end{figure}
+
+
+
+
+
+\begin{block}{Limitation and Future Work}
+    We presented an effort to model evolution of measures driven by physical processes using tools developed in optimal transport. We do not believe we have captured the evolution of supernovae spectra in our approach and the gain is purely statistical rather than mechanistic. More novel approach is needed to apply optimal transport theory to physically driven processes.
+\end{block}
+
+{\footnotesize \textbf{References:} Ramirez et al.\ (2024), \textit{A novel optimal transport-based approach for interpolating spectral time series}, Astronomy \& Astrophysics; Dessart et al.\ (2013, 2014), CMFGEN supernova simulations.}
+\end{column}
+\separatorcolumn
+\end{columns}
+\end{frame}
+\end{document}
