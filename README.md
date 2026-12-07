@@ -1,0 +1,1 @@
+The code used for the final poster presentation and the source .tex file can be found in /NYU_Poster folder. The /replicate_paper_results folder contains data preprocessing procedure so that the code is self-contained and can be reproduced. 
