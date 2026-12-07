@@ -1,0 +1,168 @@
+{
+ "data": "/Users/yixiaofeng/NYU/matching_distribution/OT_project/data/processed/model_spectra_ot.h5",
+ "sig_cont_kms": 15000.0,
+ "knot_kms": 1500.0,
+ "s0_kms": 1000.0,
+ "smax_kms": 8000.0,
+ "levels_kms": [
+  3000.0,
+  1500.0,
+  0.0
+ ],
+ "grid": [
+  "mu0.01_nu0.001_both",
+  "mu0.01_nu0.001_red",
+  "mu0.01_nu0.01_both",
+  "mu0.01_nu0.01_red",
+  "mu0.01_nu0.1_both",
+  "mu0.01_nu0.1_red",
+  "mu0.1_nu0.001_both",
+  "mu0.1_nu0.001_red",
+  "mu0.1_nu0.01_both",
+  "mu0.1_nu0.01_red",
+  "mu0.1_nu0.1_both",
+  "mu0.1_nu0.1_red"
+ ],
+ "rule": "lowest type-balanced mean Eq. 4 of the hybrid on the T1 development triplets",
+ "grid_T1": {
+  "dev": {
+   "mu0.1_nu0.001_red": {
+    "II": 4.6,
+    "Ia": 11.442,
+    "all": 8.021
+   },
+   "mu0.1_nu0.001_both": {
+    "II": 4.66,
+    "Ia": 11.45,
+    "all": 8.055
+   },
+   "mu0.1_nu0.01_red": {
+    "II": 4.612,
+    "Ia": 11.564,
+    "all": 8.088
+   },
+   "mu0.1_nu0.01_both": {
+    "II": 4.66,
+    "Ia": 11.571,
+    "all": 8.116
+   },
+   "mu0.01_nu0.01_red": {
+    "II": 4.726,
+    "Ia": 11.586,
+    "all": 8.156
+   },
+   "mu0.01_nu0.001_red": {
+    "II": 4.842,
+    "Ia": 11.527,
+    "all": 8.185
+   },
+   "mu0.1_nu0.1_red": {
+    "II": 4.734,
+    "Ia": 11.675,
+    "all": 8.204
+   },
+   "mu0.01_nu0.1_red": {
+    "II": 4.748,
+    "Ia": 11.675,
+    "all": 8.212
+   },
+   "mu0.1_nu0.1_both": {
+    "II": 4.764,
+    "Ia": 11.677,
+    "all": 8.22
+   },
+   "mu0.01_nu0.01_both": {
+    "II": 4.832,
+    "Ia": 11.626,
+    "all": 8.229
+   },
+   "mu0.01_nu0.1_both": {
+    "II": 4.799,
+    "Ia": 11.681,
+    "all": 8.24
+   },
+   "mu0.01_nu0.001_both": {
+    "II": 4.932,
+    "Ia": 11.606,
+    "all": 8.269
+   }
+  },
+  "heldout": {
+   "mu0.1_nu0.001_red": {
+    "II": 3.474,
+    "Ia": 10.244,
+    "all": 6.859
+   },
+   "mu0.1_nu0.001_both": {
+    "II": 3.487,
+    "Ia": 10.278,
+    "all": 6.882
+   },
+   "mu0.1_nu0.01_red": {
+    "II": 3.502,
+    "Ia": 10.336,
+    "all": 6.919
+   },
+   "mu0.1_nu0.01_both": {
+    "II": 3.514,
+    "Ia": 10.362,
+    "all": 6.938
+   },
+   "mu0.01_nu0.001_red": {
+    "II": 3.556,
+    "Ia": 10.326,
+    "all": 6.941
+   },
+   "mu0.01_nu0.01_red": {
+    "II": 3.529,
+    "Ia": 10.374,
+    "all": 6.952
+   },
+   "mu0.01_nu0.01_both": {
+    "II": 3.562,
+    "Ia": 10.434,
+    "all": 6.998
+   },
+   "mu0.1_nu0.1_red": {
+    "II": 3.609,
+    "Ia": 10.4,
+    "all": 7.004
+   },
+   "mu0.01_nu0.1_red": {
+    "II": 3.617,
+    "Ia": 10.4,
+    "all": 7.009
+   },
+   "mu0.1_nu0.1_both": {
+    "II": 3.616,
+    "Ia": 10.406,
+    "all": 7.011
+   },
+   "mu0.01_nu0.1_both": {
+    "II": 3.631,
+    "Ia": 10.409,
+    "all": 7.02
+   },
+   "mu0.01_nu0.001_both": {
+    "II": 3.599,
+    "Ia": 10.452,
+    "all": 7.025
+   }
+  }
+ },
+ "chosen": {
+  "mu": 0.1,
+  "nu": 0.001,
+  "sign": "red"
+ },
+ "model_triplets": 16524,
+ "sets": {
+  "T1": 1102,
+  "T2": 304,
+  "whole": 16524
+ },
+ "observed_tests": 1751,
+ "observed_skipped_nonpositive_endpoints": 113,
+ "seconds": 209,
+ "workers": 12
+}

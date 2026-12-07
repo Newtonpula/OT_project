@@ -1,0 +1,104 @@
+{
+ "tests": 1102,
+ "archive": "wfr/results/brightness-test/scores.csv",
+ "archive_max_abs_diff": 1.3322676295501878e-15,
+ "heldout": {
+  "n": {
+   "II": 102,
+   "Ia": 156
+  },
+  "models": 6,
+  "table": {
+   "linear": {
+    "II": 4.96,
+    "Ia": 11.58,
+    "all": 8.27
+   },
+   "paper_ot": {
+    "II": 4.09,
+    "Ia": 10.43,
+    "all": 7.26
+   },
+   "geometric": {
+    "II": 3.89,
+    "Ia": 10.42,
+    "all": 7.15
+   },
+   "hybrid": {
+    "II": 3.47,
+    "Ia": 10.24,
+    "all": 6.86
+   }
+  },
+  "hybrid_beats_geometric": 0.899,
+  "hybrid_beats_ot": 0.938,
+  "geometric_beats_ot": 0.802
+ },
+ "dev": {
+  "n": {
+   "II": 356,
+   "Ia": 488
+  },
+  "models": 16,
+  "table": {
+   "linear": {
+    "II": 8.85,
+    "Ia": 12.85,
+    "all": 10.85
+   },
+   "paper_ot": {
+    "II": 5.02,
+    "Ia": 11.7,
+    "all": 8.36
+   },
+   "geometric": {
+    "II": 4.88,
+    "Ia": 11.7,
+    "all": 8.29
+   },
+   "hybrid": {
+    "II": 4.6,
+    "Ia": 11.44,
+    "all": 8.02
+   }
+  },
+  "hybrid_beats_geometric": 0.934,
+  "hybrid_beats_ot": 0.964,
+  "geometric_beats_ot": 0.722
+ },
+ "all": {
+  "n": {
+   "II": 458,
+   "Ia": 644
+  },
+  "models": 22,
+  "table": {
+   "linear": {
+    "II": 7.55,
+    "Ia": 12.53,
+    "all": 10.04
+   },
+   "paper_ot": {
+    "II": 4.71,
+    "Ia": 11.38,
+    "all": 8.05
+   },
+   "geometric": {
+    "II": 4.55,
+    "Ia": 11.38,
+    "all": 7.97
+   },
+   "hybrid": {
+    "II": 4.22,
+    "Ia": 11.14,
+    "all": 7.68
+   }
+  },
+  "hybrid_beats_geometric": 0.926,
+  "hybrid_beats_ot": 0.958,
+  "geometric_beats_ot": 0.74
+ },
+ "models": 22,
+ "models_hybrid_beats_geometric": 22,
+ "models_hybrid_beats_ot": 22
+}
